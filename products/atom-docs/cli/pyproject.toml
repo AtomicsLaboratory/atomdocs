@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "atomdocs-cli"
+version = "1.0.0a3"
+description = "Command-line interface for the AtomDocs Core SDK"
+readme = "README.md"
+requires-python = ">=3.14"
+license = "MIT"
+dependencies = [
+    "atomdocs==1.0.0a3",
+]
+
+[tool.uv.sources]
+atomdocs = { workspace = true }
+
+[project.scripts]
+atomdocs = "atomdocs_cli.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/atomdocs_cli"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

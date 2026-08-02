@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "atomdocs-markdown-renderer"
+version = "1.0.0a3"
+description = "Markdown Presentation backend for AtomDocs"
+readme = "README.md"
+requires-python = ">=3.14"
+license = "MIT"
+dependencies = ["atomdocs>=1.0.0a3,<1.1"]
+
+[tool.uv.sources]
+atomdocs = { workspace = true }
+
+[project.entry-points."atomdocs.renderers"]
+markdown = "atomdocs_markdown_renderer:renderer"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/atomdocs_markdown_renderer"]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

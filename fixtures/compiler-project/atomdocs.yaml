@@ -1,0 +1,25 @@
+schema_version: "2"
+domain: ./domain.py:plugin
+
+records:
+  project: data/project.yaml
+
+content:
+  entry_draft: document
+  drafts:
+    document:
+      title: 项目报告
+      source: drafts/document/content.md
+
+presentations:
+  markdown:
+    target_format: markdown
+    renderer: markdown
+    output: output/report.md
+    style_bindings:
+      block:title: document-title
+    physical_styles:
+      document-title: atx
+
+policy:
+  config: policy.yaml

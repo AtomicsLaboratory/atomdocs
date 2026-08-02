@@ -1,0 +1,34 @@
+schema_version: "1"
+template_id: compiler-report
+blocks:
+  - id: title
+    parent_id: document
+    kind: heading
+    role: document-title
+    mode: parametric
+    content: "[[project.name]]"
+  - id: overview
+    parent_id: title
+    kind: heading
+    role: section-heading
+    mode: fixed
+    content: 项目概览
+  - id: owner
+    parent_id: overview
+    kind: paragraph
+    role: responsibility
+    mode: parametric
+    content: "责任团队：[[project.owner]]"
+  - id: budget
+    parent_id: overview
+    kind: paragraph
+    role: budget
+    mode: parametric
+    content: "项目预算：[[project.budget_display]] 万元。"
+  - id: architecture
+    parent_id: overview
+    kind: media
+    role: architecture-diagram
+    mode: parametric
+    content: "[[[project.name]] 编译架构]"
+    resource_ref: assets/architecture.svg

@@ -1,0 +1,35 @@
+[project]
+name = "atomdocs-workspace"
+version = "1.0.0a3"
+requires-python = ">=3.14"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = [
+    "products/atom-docs/core",
+    "products/atom-docs/cli",
+    "plugins/markdown-renderer",
+]
+
+[dependency-groups]
+dev = [
+    "atomdocs",
+    "atomdocs-cli",
+    "atomdocs-markdown-renderer",
+    "pytest>=8.0",
+]
+
+[tool.uv.sources]
+atomdocs = { workspace = true }
+atomdocs-cli = { workspace = true }
+atomdocs-markdown-renderer = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = [
+    "products/atom-docs/core/tests",
+    "products/atom-docs/cli/tests",
+    "plugins/markdown-renderer/tests",
+]

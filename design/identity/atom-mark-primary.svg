@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Atom shared product-family mark">
+  <g transform="translate(0 0)">
+    <g fill="none" stroke-linecap="round" stroke-width="4.2">
+      <ellipse cx="32" cy="32" rx="26" ry="9.5"
+        transform="rotate(-24 32 32)" pathLength="100"
+        stroke="#12343A" stroke-dasharray="79 21" stroke-dashoffset="7"/>
+      <ellipse cx="32" cy="32" rx="26" ry="9.5"
+        transform="rotate(66 32 32)" pathLength="100"
+        stroke="#147A7D" stroke-dasharray="76 24" stroke-dashoffset="56"/>
+    </g>
+    <circle cx="32" cy="32" r="4.2" fill="#D1E1A6"
+      stroke="#09262C" stroke-width="1.4"/>
+  </g>
+</svg>
