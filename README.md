@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="design/identity/atomdocs-lockup-primary.svg" alt="AtomDocs" height="48">
+  <img src="design/identity/atomdocs-github-surface.svg" alt="AtomDocs" height="52">
 </p>
 
 # AtomDocs
