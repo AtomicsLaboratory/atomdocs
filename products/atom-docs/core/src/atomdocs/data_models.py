@@ -24,7 +24,7 @@ from atomdocs.ingestion import JsonFieldOrigin
 
 FieldKind = Literal["input", "computed"]
 RelationKind = Literal["reference"]
-DerivationOperator = Literal["sum", "multiply", "divide"]
+DerivationOperator = Literal["sum", "subtract", "multiply", "divide"]
 DerivationOperandKind = Literal["property", "related_property", "constant"]
 
 

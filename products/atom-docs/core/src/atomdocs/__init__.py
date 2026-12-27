@@ -13,6 +13,7 @@ from atomdocs.analysis import (
     run_static_analysis,
 )
 
+from atomdocs.findings import collect_findings
 from atomdocs.build import (
     BuildResult,
     BuildSelection,
@@ -62,6 +63,9 @@ from atomdocs.generation_registry import (
 )
 from atomdocs.contracts import (
     ArtifactSourceSpec,
+    BundleAttachmentSpec,
+    BundleExtraBuildSpec,
+    BundleSpec,
     ConnectorSpec,
     ContentTemplateSpec,
     ContentSpec,
@@ -208,6 +212,7 @@ from atomdocs.presentation import (
     TargetFormat,
     lower_content,
     load_renderer,
+    load_target_format,
     render_target_document,
     target_document,
     load_channels,
@@ -242,6 +247,7 @@ __all__ = [
     "AssetIndex",
     "ArtifactSourceSpec",
     "AtomDocsError",
+    "collect_findings",
     "AnalysisError",
     "AnalysisContext",
     "AnalysisFinding",
@@ -431,6 +437,7 @@ __all__ = [
     "load_style_normalizer",
     "load_profile",
     "load_renderer",
+    "load_target_format",
     "render_target_document",
     "normalize_styles",
     "source_coverage",
@@ -446,6 +453,40 @@ __all__ = [
     "run_static_analysis",
 ]
 
+from atomdocs.packaging import (
+    BundleEntry,
+    BundleResult,
+    pack_bundle,
+)
+from atomdocs.review import (
+    DimensionScore,
+    ReviewFinding,
+    ReviewVerdict,
+    ReviewVerification,
+    ReviewerIdentity,
+    prepare_review_packet,
+    record_review_verdict,
+    review_verdict_path,
+    verify_review_verdict,
+)
 from atomdocs.material_projection import MaterialProjectionRequest, MaterialProjector
 
-__all__ += ["MaterialProjectionRequest", "MaterialProjector"]
+__all__ += [
+    "BundleAttachmentSpec",
+    "BundleEntry",
+    "BundleExtraBuildSpec",
+    "BundleResult",
+    "BundleSpec",
+    "DimensionScore",
+    "MaterialProjectionRequest",
+    "MaterialProjector",
+    "ReviewFinding",
+    "ReviewVerdict",
+    "ReviewVerification",
+    "ReviewerIdentity",
+    "pack_bundle",
+    "prepare_review_packet",
+    "record_review_verdict",
+    "review_verdict_path",
+    "verify_review_verdict",
+]

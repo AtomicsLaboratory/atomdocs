@@ -13,6 +13,13 @@ dependencies = [
     "atomdocs==1.0.0a4",
 ]
 
+[project.optional-dependencies]
+scaffold = [
+    "atomdocs-markdown-renderer>=1.0.0a3,<1.1",
+    "atomdocs-docx-renderer>=1.0.0a11,<1.1",
+    "atomdocs-pdf-renderer>=1.0.0a1,<1.1",
+]
+
 [tool.uv.sources]
 atomdocs = { workspace = true }
 
@@ -24,6 +31,7 @@ packages = ["src/atomdocs_cli"]
 
 [dependency-groups]
 dev = [
+    "atomdocs-cli[scaffold]",
     "pytest>=8.0",
 ]
 

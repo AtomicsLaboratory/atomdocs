@@ -9,6 +9,11 @@ package = false
 
 [tool.uv.workspace]
 members = [
+    "plugins/xlsx-renderer",
+    "plugins/pdf-renderer",
+    "plugins/html-renderer",
+    "plugins/docx-renderer",
+    "plugins/document-ingestion",
     "products/atom-docs/core",
     "products/atom-docs/cli",
     "plugins/markdown-renderer",
@@ -16,19 +21,36 @@ members = [
 
 [dependency-groups]
 dev = [
+    "atomdocs-xlsx-renderer",
+    "atomdocs-pdf-renderer",
+    "atomdocs-html-renderer",
+    "atomdocs-docx-renderer",
+    "atomdocs-document-ingestion",
     "atomdocs",
-    "atomdocs-cli",
+    "atomdocs-cli[scaffold]",
+    "python-docx>=1.1",
     "atomdocs-markdown-renderer",
     "pytest>=8.0",
 ]
 
 [tool.uv.sources]
+atomdocs-xlsx-renderer = { workspace = true }
+atomdocs-pdf-renderer = { workspace = true }
+atomdocs-html-renderer = { workspace = true }
+atomdocs-docx-renderer = { workspace = true }
+atomdocs-document-ingestion = { workspace = true }
 atomdocs = { workspace = true }
 atomdocs-cli = { workspace = true }
 atomdocs-markdown-renderer = { workspace = true }
 
 [tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
 testpaths = [
+    "plugins/xlsx-renderer/tests",
+    "plugins/pdf-renderer/tests",
+    "plugins/html-renderer/tests",
+    "plugins/docx-renderer/tests",
+    "plugins/document-ingestion/tests",
     "products/atom-docs/core/tests",
     "products/atom-docs/cli/tests",
     "plugins/markdown-renderer/tests",

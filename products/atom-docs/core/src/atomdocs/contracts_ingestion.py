@@ -83,6 +83,11 @@ class SourceRevisionSpec(BaseModel):
     recorded_at: datetime
     actor: SourceRevisionActorSpec
     channel: Literal[
+        "create",
+        "import",
+        "edit",
+        "replace",
+        # Historical channel identifiers are part of immutable revision evidence.
         "studio-create",
         "studio-import",
         "studio-editor",
@@ -93,7 +98,7 @@ class SourceRevisionSpec(BaseModel):
 
 
 class FileSourceProvenanceSpec(BaseModel):
-    """Origin and append-only revision evidence for a Studio-managed file."""
+    """Origin and append-only revision evidence for a local source file."""
 
     model_config = ConfigDict(extra="forbid")
 

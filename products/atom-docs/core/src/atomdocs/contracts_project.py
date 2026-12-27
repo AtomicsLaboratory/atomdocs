@@ -81,6 +81,66 @@ class ProjectExportSpec(BaseModel):
         return value
 
 
+class BundleAttachmentSpec(BaseModel):
+    """One local file or directory of supporting materials included in a delivery bundle."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source: Path
+    target: str = "03-支撑材料"
+    glob: str = "*"
+    required: bool = True
+
+    @field_validator("target", "glob")
+    @classmethod
+    def non_empty_bundle_paths(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("bundle attachment target and glob must not be empty")
+        return value.strip()
+
+
+class BundleExtraBuildSpec(BaseModel):
+    """Additional draft/channel build whose outputs are bundled (e.g., review checklist)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    draft: str | None = None
+    channel: str | None = None
+    profiles: tuple[str, ...] = ()
+    category: str = "04-审校与溯源"
+
+    @field_validator("category")
+    @classmethod
+    def non_empty_category(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("bundle extra build category must not be empty")
+        return value.strip()
+
+
+class BundleSpec(BaseModel):
+    """Production delivery bundle specification packaging compiled artifacts and attachments."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = ""
+    version: str = "1"
+    output: Path
+    format: Literal["zip", "dir"] = "zip"
+    draft: str | None = None
+    channel: str | None = None
+    profiles: tuple[str, ...] = ()
+    extra_builds: tuple[BundleExtraBuildSpec, ...] = ()
+    include_evidence: bool = True
+    attachments: tuple[BundleAttachmentSpec, ...] = ()
+
+    @field_validator("version")
+    @classmethod
+    def non_empty_version(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("bundle version must not be empty")
+        return value.strip()
+
+
 class ProjectManifest(BaseModel):
     """The complete author-maintained configuration for one local build."""
 
@@ -97,6 +157,7 @@ class ProjectManifest(BaseModel):
     presentations: dict[str, PresentationSpec]
     style_architectures: dict[str, StyleArchitectureSpec] = Field(default_factory=dict)
     channels: dict[str, ChannelSpec] = Field(default_factory=dict)
+    bundles: dict[str, BundleSpec] = Field(default_factory=dict)
     exports: dict[str, ProjectExportSpec] = Field(default_factory=dict)
     policy: PolicySpec | None = None
     analysis: StaticAnalysisSpec = Field(default_factory=StaticAnalysisSpec)
@@ -127,6 +188,7 @@ class ProjectManifest(BaseModel):
             *self.presentations,
             *self.style_architectures,
             *self.channels,
+            *self.bundles,
             *self.exports,
         )
         if any(not identity.strip() for identity in identities):
@@ -181,4 +243,33 @@ class ProjectManifest(BaseModel):
                     f"channel {channel_id!r} selects unknown presentation profiles "
                     f"{sorted(unknown)!r}"
                 )
+        for bundle_id, bundle in self.bundles.items():
+            if bundle.draft is not None and bundle.draft not in self.content.drafts:
+                raise ValueError(
+                    f"bundle {bundle_id!r} selects unknown draft {bundle.draft!r}"
+                )
+            if bundle.channel is not None and bundle.channel not in self.channels:
+                raise ValueError(
+                    f"bundle {bundle_id!r} selects unknown channel {bundle.channel!r}"
+                )
+            unknown_profiles = set(bundle.profiles) - set(self.presentations)
+            if unknown_profiles:
+                raise ValueError(
+                    f"bundle {bundle_id!r} selects unknown profiles {sorted(unknown_profiles)!r}"
+                )
+            for extra in bundle.extra_builds:
+                if extra.draft is not None and extra.draft not in self.content.drafts:
+                    raise ValueError(
+                        f"bundle {bundle_id!r} extra_build selects unknown draft {extra.draft!r}"
+                    )
+                if extra.channel is not None and extra.channel not in self.channels:
+                    raise ValueError(
+                        f"bundle {bundle_id!r} extra_build selects unknown channel {extra.channel!r}"
+                    )
+                unknown_extra = set(extra.profiles) - set(self.presentations)
+                if unknown_extra:
+                    raise ValueError(
+                        f"bundle {bundle_id!r} extra_build selects unknown profiles "
+                        f"{sorted(unknown_extra)!r}"
+                    )
         return self

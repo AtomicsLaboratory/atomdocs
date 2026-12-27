@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "atomdocs-html-renderer"
+version = "0.1.0a1"
+description = "Self-contained HTML evidence reports from AtomDocs content"
+requires-python = ">=3.14"
+dependencies = ["atomdocs>=1.0.0a4,<1.1", "markdown-it-py>=3,<5"]
+
+[project.entry-points."atomdocs.renderers"]
+html = "atomdocs_html_renderer:renderer"
+
+[project.entry-points."atomdocs.target_formats"]
+html = "atomdocs_html_renderer:format_contract"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/atomdocs_html_renderer"]

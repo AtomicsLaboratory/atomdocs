@@ -23,6 +23,9 @@ from atomdocs.contracts_ingestion import (
     VirtualSourceSpec,
 )
 from atomdocs.contracts_project import (
+    BundleAttachmentSpec,
+    BundleExtraBuildSpec,
+    BundleSpec,
     ProjectExportSpec,
     ProjectManifest,
     ProjectMetadataSpec,
@@ -42,6 +45,9 @@ from atomdocs.contracts_publication import (
 
 __all__ = [
     "ArtifactSourceSpec",
+    "BundleAttachmentSpec",
+    "BundleExtraBuildSpec",
+    "BundleSpec",
     "ChannelSpec",
     "ConnectorSpec",
     "ContentSpec",

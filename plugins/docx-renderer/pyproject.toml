@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "atomdocs-docx-renderer"
+version = "1.0.0a11"
+description = "Reference-template DOCX presentation plugin for AtomDocs"
+readme = "README.md"
+requires-python = ">=3.14"
+license = "MIT"
+dependencies = [
+    "atomdocs>=1.0.0a3,<1.1",
+    "fonttools>=4.63,<5",
+    "lxml>=5.0",
+    "mpl-font==1.1.0",
+]
+
+[tool.uv.sources]
+atomdocs = { workspace = true }
+atomdocs-markdown-renderer = { workspace = true }
+
+[project.entry-points."atomdocs.renderers"]
+docx = "atomdocs_docx_renderer:renderer"
+
+[project.entry-points."atomdocs.style_normalizers"]
+docx = "atomdocs_docx_renderer:style_normalizer"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/atomdocs_docx_renderer"]
+
+[dependency-groups]
+dev = [
+    "atomdocs-markdown-renderer",
+    "python-docx>=1.1",
+]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import sys
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
@@ -44,6 +45,12 @@ def run_policy(
         }
         for path in _policy_source_files(paths)
     ]
+    review_file = project_root / "data" / "review-verdict.json"
+    review_state = (
+        {"exists": True, "fingerprint": fingerprint_bytes(review_file.read_bytes())}
+        if review_file.is_file()
+        else {"exists": False, "fingerprint": None}
+    )
     input_artifacts = (
         BuildArtifact.input("policy:sources", "policy-sources", policy_sources),
         BuildArtifact.input(
@@ -60,6 +67,7 @@ def run_policy(
             {"fingerprint": content.fingerprint},
             fingerprint=content.fingerprint,
         ),
+        BuildArtifact.input("policy:review", "review-verdict", review_state),
     )
     node_key = "policy:pytest-suite"
     execution = IncrementalExecutor(
@@ -114,6 +122,15 @@ def _execute_policy(
     ]
     stdout = io.StringIO()
     stderr = io.StringIO()
+    policy_stems = {file.stem for file in _policy_source_files(paths)}
+    stale_keys = [
+        name
+        for name in list(sys.modules)
+        if name in policy_stems
+        or any(name.endswith(f".{stem}") for stem in policy_stems)
+    ]
+    for key in stale_keys:
+        sys.modules.pop(key, None)
     with redirect_stdout(stdout), redirect_stderr(stderr):
         exit_code = int(pytest.main(args, plugins=[fixture_plugin, reporter]))
     diagnostics = tuple(reporter.diagnostics)

@@ -39,16 +39,35 @@ def load_target_format(identity: str) -> TargetFormat:
         return TARGET_FORMATS[identity]
     installed = tuple(entry_points(group="atomdocs.target_formats", name=identity))
     if len(installed) != 1:
-        raise PresentationError(
-            f"[QG-PRESENTATION-PROFILE] Target Format {identity!r} requires exactly one installed contract"
+        remedy = (
+            "Install the format provider in the active environment."
+            if not installed
+            else "Remove duplicate format providers from the active environment."
         )
-    contract = installed[0].load()
+        raise PresentationError(
+            f"[QG-PRESENTATION-PROFILE] Target Format {identity!r} requires exactly one "
+            f"installed contract, found {len(installed)}. {remedy}",
+            subject=identity,
+            details={
+                "entry_point_group": "atomdocs.target_formats",
+                "provider_count": len(installed),
+                "providers": sorted(getattr(ep, "value", "unknown") for ep in installed),
+            },
+        )
+    try:
+        contract = installed[0].load()
+    except (ImportError, AttributeError) as exc:
+        raise PresentationError(
+            f"[QG-PRESENTATION-PROFILE] Cannot load Target Format {identity!r}: {exc}",
+            subject=identity,
+        ) from exc
     if (not isinstance(contract, TargetFormat) or contract.id != identity
             or not contract.mime_type or not contract.extension.startswith(".")
             or "/" in contract.extension or "\\" in contract.extension
             or not isinstance(contract.capabilities, frozenset)):
         raise PresentationError("[QG-PRESENTATION-PROFILE] invalid extension Target Format contract")
     return contract
+
 
 def load_profile(
     profile_id: str,

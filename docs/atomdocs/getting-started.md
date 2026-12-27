@@ -71,7 +71,7 @@ Profile，不再分别读取原始数据或模板，因此多个输出可以保�
 
 ## 快速开始
 
-使用 Python 3.14 和 uv，在仓库根目录执行以下命令。公开版自带 Markdown 渲染器，其他格式需要另行安装对应插件。
+使用 Python 3.14 和 uv，在仓库根目录执行以下命令。仓库包含 Markdown、DOCX、PDF、HTML 和 XLSX 渲染器。生成 PDF 还需本机安装 LibreOffice、Google Chrome 或 WPS CLI。
 
 ```bash
 uv sync --locked --all-packages

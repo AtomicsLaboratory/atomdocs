@@ -161,8 +161,7 @@ def replay_accepted_generation(
     if source is None:
         raise ContentError(
             f"[QG-CONTENT-GENERATION] Model Generated Block {request.block_id!r} "
-            "requires an explicitly accepted_result; run generation in Atom Studio "
-            "and accept one Candidate"
+            "requires an explicitly accepted_result. Accept a generated candidate before building."
         )
     expected_source = _accepted_source_value(
         generator_id=source.generator_id,

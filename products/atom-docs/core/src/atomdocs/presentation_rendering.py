@@ -51,9 +51,18 @@ def load_renderer(reference: str) -> Renderer:
         if len(matches) != 1:
             raise PluginError(
                 f"expected one atomdocs.renderers entry point named {reference!r}, "
-                f"got {len(matches)}"
+                f"got {len(matches)}",
+                subject=reference,
+                details={
+                    "entry_point_group": "atomdocs.renderers",
+                    "provider_count": len(matches),
+                    "providers": sorted(getattr(ep, "value", "unknown") for ep in matches),
+                },
             )
-        candidate = matches[0].load()
+        try:
+            candidate = matches[0].load()
+        except (ImportError, AttributeError) as exc:
+            raise PluginError(f"cannot import renderer {reference!r}: {exc}") from exc
     renderer = candidate() if isinstance(candidate, type) else candidate
     required = ("render", "name", "version", "target_formats", "capabilities")
     missing = [attribute for attribute in required if not hasattr(renderer, attribute)]

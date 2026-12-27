@@ -14,7 +14,7 @@ from atomdocs.fingerprints import fingerprint_text
 
 
 def template_tree_document(template: Template) -> dict[str, Any]:
-    """Return a source-level Block Tree document suitable for Studio editing."""
+    """Return a source-level Block Tree document suitable for authoring."""
 
     blocks: list[dict[str, Any]] = []
     for definition in template.graph.nodes:

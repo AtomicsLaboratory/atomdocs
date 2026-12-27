@@ -22,7 +22,8 @@ Quality Gate 横跨四层；未绑定 Slot、无效引用、无效 Graph、Capab
 ```text
 products/atom-docs/core/       atomdocs SDK 与本地编译实现
 products/atom-docs/cli/        atomdocs-cli distribution
-plugins/markdown-renderer/     独立 Markdown Publication Backend
+plugins/*-renderer/            Markdown、DOCX、PDF、HTML 和 XLSX 渲染器
+plugins/document-ingestion/    PDF、DOCX 和电子表格读取
 fixtures/compiler-project/     最小可运行项目与测试夹具
 docs/                           入门和编译架构
 ```
@@ -41,13 +42,22 @@ uv run atomdocs build fixtures/compiler-project
 
 构建结果写入 `fixtures/compiler-project/output/`。更多信息见[入门指南](docs/atomdocs/getting-started.md)和[编译器正向架构](docs/architecture.md)。
 
+## 创建项目和批注
+
+```bash
+uv run atomdocs init ./my-report --template minimal
+uv run atomdocs build ./my-report
+uv run atomdocs review serve ./my-report
+```
+
+模板生成 Markdown、DOCX 和 PDF。生成 PDF 需要 LibreOffice、Google Chrome 或 WPS CLI 之一。前面的 Markdown 示例无需安装办公软件。
+
+批注服务默认监听本机。飞书通知可选，凭据请在运行时配置，勿提交到仓库。仅对可信项目运行编译和 MCP 服务，项目可加载 Python 插件和测试。参见 [CLI 与 MCP 使用说明](products/atom-docs/cli/README.md)。
+
 ## 验证
 
 ```bash
-uv run pytest \
-  products/atom-docs/core/tests \
-  products/atom-docs/cli/tests \
-  plugins/markdown-renderer/tests
+uv run --locked pytest
 ```
 
 ## License

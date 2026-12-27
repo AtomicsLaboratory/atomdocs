@@ -136,7 +136,7 @@ def _derivation_definition(
             f"computed Field {class_id}.{field_id} derivation must be a dictionary"
         )
     operator = raw.get("operator")
-    if operator not in {"sum", "multiply", "divide"}:
+    if operator not in {"sum", "subtract", "multiply", "divide"}:
         raise ValueError(
             f"computed Field {class_id}.{field_id} selects unsupported "
             f"derivation operator {operator!r}"

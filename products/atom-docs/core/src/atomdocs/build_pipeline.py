@@ -534,3 +534,70 @@ def validate(
     """Compile and render the selected outputs without writing formal Artifacts."""
 
     return build(root, write_artifacts=False, selection=selection)
+
+
+def _compile_draft_only(project: LoadedProject, draft_id: str) -> Content:
+    """Compile one draft's Content (pre-policy) to obtain its deterministic fingerprint."""
+
+    content_spec = project.manifest.content
+    draft_specs = content_spec.drafts
+    if draft_id not in draft_specs:
+        raise ContentError(f"[QG-CONTENT-SELECTION] unknown Draft {draft_id!r}")
+    empty_policy = PolicyResult((), 0, (), fingerprint_value([]))
+    draft_templates: dict[str, Template] = {}
+    draft_slot_ids: dict[str, set[str]] = {}
+    for did, draft_spec in draft_specs.items():
+        tpl = load_template(
+            content_spec,
+            project.root,
+            project.plugin.template_dirs,
+            source=draft_spec.source,
+        )
+        draft_templates[did] = tpl
+        draft_slot_ids[did] = {slot.id for slot in tpl.slots}
+    draft_order = _draft_compilation_order(draft_templates)
+    material_transclusions = load_material_transclusions(
+        content_spec,
+        project.root,
+        {
+            (dataset.id, source.id): source.fingerprint
+            for dataset in project.datasets.values()
+            for source in dataset.sources
+        },
+    )
+    reference_targets = _structured_reference_targets(project)
+    preliminary: dict[str, Content] = {}
+    for did in draft_order:
+        required_slots = draft_slot_ids[did]
+        scoped_spec = content_spec.model_copy(
+            update={
+                "slots": {
+                    slot_id: binding
+                    for slot_id, binding in content_spec.slots.items()
+                    if slot_id in required_slots
+                },
+            }
+        )
+        _, preliminary[did], _ = compile_content_incremental(
+            scoped_spec,
+            project.objects,
+            project.root,
+            project.plugin.template_dirs,
+            _policy_context(empty_policy),
+            project.manifest.generators,
+            {},
+            draft_id=did,
+            phase="pre-policy",
+            source=draft_specs[did].source,
+            template=draft_templates[did],
+            transclusions=_required_transclusion_values(
+                draft_templates[did],
+                {
+                    **material_transclusions,
+                    **_transclusion_values(preliminary),
+                },
+            ),
+            reference_targets=reference_targets,
+            execute_generators=False,
+        )
+    return preliminary[draft_id]

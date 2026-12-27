@@ -9,7 +9,7 @@ AtomDocs 是本地优先的文档工程编译器。此目录是 AtomDocs 产品�
 Core 与 CLI 共享 AtomDocs 产品身份，同时保持独立分发边界。CLI 只依赖 Core 顶层公开 API；两个目录
 分别拥有构建元数据和 wheel。Renderer 与 Domain Plugin 是产品根之外的独立下游 distribution。
 
-可选的文档摄入扩展（需单独安装） 承担 PDF、DOCX、XLSX 的格式读取及材料投影。Core 通过 `MaterialProjectionRequest` 和 Domain Plugin 的 `material_projectors` 调用扩展，具体格式及解析库由扩展独立分发。
+[文档摄入扩展](../../plugins/document-ingestion/README.md) 承担 PDF、DOCX、XLSX 的格式读取及材料投影。Core 通过 `MaterialProjectionRequest` 和 Domain Plugin 的 `material_projectors` 调用扩展，具体格式及解析库由扩展独立分发。
 
 使用方法见 [AtomDocs 入门指南](../../docs/atomdocs/getting-started.md)，编译架构见
 [AtomDocs 编译器正向架构](../../docs/architecture.md)。

@@ -77,7 +77,7 @@ def test_project_exports_are_parsed_fingerprinted_and_indexed(
     manifest = load_yaml(project / "atomdocs.yaml")
     manifest["exports"] = {
         "page": {
-            "kind": "atompage",
+            "kind": "review",
             "version": "2",
             "source": "runtime.yaml",
         }
@@ -87,7 +87,7 @@ def test_project_exports_are_parsed_fingerprinted_and_indexed(
     loaded = load_project(project)
     exported = loaded.exports["page"]
 
-    assert exported.kind == "atompage"
+    assert exported.kind == "review"
     assert exported.version == "2"
     assert exported.document["page"]["title"] == "Runtime page"
     assert exported.fingerprint.startswith("sha256:")
@@ -102,7 +102,7 @@ def test_project_exports_are_parsed_fingerprinted_and_indexed(
     assert provenance["exports"] == [
         {
             "id": "page",
-            "kind": "atompage",
+            "kind": "review",
             "version": "2",
             "source": "runtime.yaml",
             "media_type": "application/yaml",
@@ -128,7 +128,7 @@ def test_project_export_must_be_a_structured_local_document(
     manifest = load_yaml(project / "atomdocs.yaml")
     manifest["exports"] = {
         "page": {
-            "kind": "atompage",
+            "kind": "review",
             "source": "../outside.yaml",
         }
     }

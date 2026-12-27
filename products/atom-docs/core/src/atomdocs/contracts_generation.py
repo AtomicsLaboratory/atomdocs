@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 
 class GeneratorSpec(BaseModel):
-    """Select one deterministic handler or one Studio-operated Model Provider."""
+    """Select one deterministic handler or one explicitly configured model provider."""
 
     model_config = ConfigDict(extra="forbid")
 

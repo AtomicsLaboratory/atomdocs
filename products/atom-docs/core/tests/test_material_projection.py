@@ -20,7 +20,7 @@ import sys
 class FormatImportBlocker:
     def find_spec(self, fullname, path=None, target=None):
         if fullname.split('.')[0] in {
-            'pypdf', 'openpyxl', 'docx', 'atomdocs_document_ingestion', 'atom_studio'
+            'pypdf', 'openpyxl', 'docx', 'atomdocs_document_ingestion'
         }:
             raise RuntimeError(f'Core imported a format implementation: {fullname}')
 sys.meta_path.insert(0, FormatImportBlocker())

@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "atomdocs-xlsx-renderer"
+version = "1.0.0a1"
+description = "Production Excel workbook renderer plugin for AtomDocs"
+readme = "README.md"
+requires-python = ">=3.14"
+license = "MIT"
+dependencies = [
+    "atomdocs>=1.0.0a3,<1.1",
+    "openpyxl>=3.1",
+]
+
+[project.entry-points."atomdocs.target_formats"]
+xlsx = "atomdocs_xlsx_renderer:target_format"
+
+[project.entry-points."atomdocs.renderers"]
+xlsx = "atomdocs_xlsx_renderer:renderer"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/atomdocs_xlsx_renderer"]

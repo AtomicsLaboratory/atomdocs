@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "atomdocs-pdf-renderer"
+version = "1.0.0a1"
+description = "Production PDF publication renderer plugin for AtomDocs (WPS/LibreOffice + watermark + page composition)"
+readme = "README.md"
+requires-python = ">=3.14"
+license = "MIT"
+dependencies = [
+    "atomdocs>=1.0.0a3,<1.1",
+    "atomdocs-docx-renderer>=1.0.0a11",
+    "pypdf>=5.0",
+]
+
+[project.entry-points."atomdocs.target_formats"]
+pdf = "atomdocs_pdf_renderer:target_format"
+
+[project.entry-points."atomdocs.renderers"]
+pdf = "atomdocs_pdf_renderer:renderer"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/atomdocs_pdf_renderer"]

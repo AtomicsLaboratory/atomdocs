@@ -39,14 +39,14 @@ def test_source_provenance_requires_one_ordered_revision_chain() -> None:
                 "parent_fingerprint": None,
                 "recorded_at": "2026-08-05T12:00:00+08:00",
                 "actor": actor(),
-                "channel": "studio-import",
+                "channel": "import",
             },
             {
                 "fingerprint": second,
                 "parent_fingerprint": first,
                 "recorded_at": "2026-08-05T12:30:00+08:00",
                 "actor": actor(),
-                "channel": "studio-editor",
+                "channel": "edit",
             },
         ],
     }
@@ -86,7 +86,7 @@ def test_project_rejects_a_file_that_bypasses_its_latest_revision(
                                 "parent_fingerprint": None,
                                 "recorded_at": "2026-08-05T12:00:00+08:00",
                                 "actor": actor(),
-                                "channel": "studio-create",
+                                "channel": "create",
                             }
                         ],
                     },

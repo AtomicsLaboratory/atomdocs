@@ -210,6 +210,12 @@ def _replay_derivation(
         _decimal_value(operand.value, f"derivation operand {operand.id!r}")
         for operand in operands
     )
+    if definition.operator == "subtract":
+        if len(values) != 2:
+            raise ValueError(f"derivation {definition.id!r} subtract requires two operands")
+        if any(operand.unit != definition.unit for operand in operands):
+            raise ValueError(f"derivation {definition.id!r} subtract requires matching units")
+        return values[0] - values[1]
     if definition.operator == "sum":
         if any(
             operand.unit
@@ -240,7 +246,10 @@ def _decimal_value(value: Any, subject: str) -> Decimal:
     if isinstance(value, bool):
         raise ValueError(f"{subject} must be numeric, got boolean")
     try:
-        return Decimal(str(value))
+        result = Decimal(str(value))
+        if not result.is_finite():
+            raise ValueError("non-finite operand")
+        return result
     except (InvalidOperation, TypeError, ValueError) as exc:
         raise ValueError(f"{subject} must be numeric, got {value!r}") from exc
 
@@ -250,7 +259,7 @@ def _derivation_formula(
     operands: tuple[DerivationOperand, ...],
     result: Any,
 ) -> str:
-    symbol = {"sum": " + ", "multiply": " × ", "divide": " ÷ "}[operator]
+    symbol = {"sum": " + ", "subtract": " − ", "multiply": " × ", "divide": " ÷ "}[operator]
     return f"{symbol.join(str(item.json_value) for item in operands)} = {result}"
 
 

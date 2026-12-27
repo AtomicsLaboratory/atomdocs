@@ -16,7 +16,7 @@ from atomdocs.presentation_models import (
     TargetDocument,
     TargetFormat,
 )
-from atomdocs.presentation_profiles import load_channels, load_profile
+from atomdocs.presentation_profiles import load_channels, load_profile, load_target_format
 from atomdocs.presentation_rendering import (
     load_renderer,
     render_target_document,
@@ -44,6 +44,7 @@ __all__ = [
     "load_channels",
     "load_profile",
     "load_renderer",
+    "load_target_format",
     "render_target_document",
     "lower_content",
     "target_document",

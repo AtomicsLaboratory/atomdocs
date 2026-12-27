@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "atomdocs-document-ingestion"
+version = "0.1.0a1"
+description = "Document-format ingestion extensions for AtomDocs"
+readme = "README.md"
+requires-python = ">=3.14"
+license = "MIT"
+dependencies = [
+    "atomdocs>=1.0.0a3,<1.1",
+    "pypdf>=5.0,<7",
+    "openpyxl>=3.1,<4",
+    "xlrd>=2.0.2,<3",
+]
+
+[tool.uv.sources]
+atomdocs = { workspace = true }
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/atomdocs_document_ingestion"]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
