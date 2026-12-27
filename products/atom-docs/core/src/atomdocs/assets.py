@@ -25,7 +25,7 @@ AssetKind = Literal[
     "content-draft",
     "generation-spec",
     "generator",
-    "style",
+    "style-architecture",
     "presentation-profile",
     "target-channel",
     "project-export",
@@ -249,15 +249,54 @@ def build_asset_index(
                 generator.version,
                 {
                     **generator.model_dump(mode="json"),
-                    "implementation": _callable_fingerprint(
-                        plugin.generators.get(generator.handler)
+                    "implementation": (
+                        _callable_fingerprint(
+                            plugin.generators.get(generator.handler or "")
+                        )
+                        if generator.kind == "deterministic"
+                        else None
                     ),
                 },
                 True,
             )
         )
+    for architecture_id, architecture in manifest.style_architectures.items():
+        files = {
+            name: _project_file(project_root, path)
+            for name, path in (
+                ("reference", architecture.reference),
+                ("template", architecture.template),
+                ("content", architecture.content),
+                ("registered_styles", architecture.registered_styles),
+                ("bindings", architecture.bindings),
+                ("inspection", architecture.inspection),
+                ("qualification", architecture.qualification),
+                ("normalized_styles", architecture.normalized_styles),
+                ("native_bindings", architecture.native_bindings),
+            )
+            if path is not None
+        }
+        selected.append(
+            _asset(
+                "style-architecture",
+                architecture_id,
+                ",".join(
+                    path.relative_to(project_root).as_posix()
+                    for path in files.values()
+                ),
+                architecture.normalizer or "project",
+                architecture.version,
+                {
+                    "target_format": architecture.target_format,
+                    "files": {
+                        name: fingerprint_bytes(path.read_bytes())
+                        for name, path in files.items()
+                    },
+                },
+                True,
+            )
+        )
     for profile_id, profile in manifest.presentations.items():
-        profile_asset_id = _asset_id("presentation-profile", profile_id)
         selected.append(
             _asset(
                 "presentation-profile",
@@ -267,45 +306,11 @@ def build_asset_index(
                 profile.version,
                 profile.model_dump(mode="json"),
                 True,
+                depends_on=(
+                    _asset_id("style-architecture", profile.style_architecture),
+                ),
             )
         )
-        semantics = set(profile.style_bindings.values()) | set(
-            profile.physical_styles
-        )
-        for semantic in sorted(semantics):
-            selected.append(
-                _asset(
-                    "style",
-                    f"{profile_id}/{semantic}",
-                    manifest_source,
-                    "project",
-                    profile.version,
-                    {
-                        "semantic": semantic,
-                        "semantic_definition": (
-                            profile.semantic_styles[semantic].model_dump(
-                                mode="json"
-                            )
-                            if semantic in profile.semantic_styles
-                            else None
-                        ),
-                        "physical_definition": (
-                            profile.physical_styles[semantic].model_dump(
-                                mode="json"
-                            )
-                            if semantic in profile.physical_styles
-                            else None
-                        ),
-                        "selectors": sorted(
-                            selector
-                            for selector, selected_style in profile.style_bindings.items()
-                            if selected_style == semantic
-                        ),
-                    },
-                    True,
-                    depends_on=(profile_asset_id,),
-                )
-            )
     for channel_id, channel in manifest.channels.items():
         selected.append(
             _asset(
@@ -483,3 +488,12 @@ def _template_source(
             except ValueError:
                 return str(candidate)
     return reference
+
+
+def _project_file(project_root: Path, reference: Path) -> Path:
+    candidate = (project_root / reference).resolve()
+    if not candidate.is_relative_to(project_root):
+        raise ValueError(f"Project Asset escapes project: {reference}")
+    if not candidate.is_file():
+        raise ValueError(f"Project Asset not found: {reference}")
+    return candidate

@@ -23,28 +23,30 @@ from atomdocs.data import (
     DataDiagnostic,
     Object,
     ObjectGraph,
+    PropertyDerivation,
     describe_class,
-    materialize_record,
-    project_object_graph,
+    project_property_derivations,
 )
+from atomdocs.data_incremental import materialize_records_incremental
 from atomdocs.errors import IngestionError, ProjectError, RecordError
 from atomdocs.fingerprints import fingerprint_bytes, fingerprint_value
-from atomdocs.fonts import InstalledFont, install_fonts
+from atomdocs.i18n import ProjectTranslations, load_project_translations
+from atomdocs.incremental import IncrementalExecution
 from atomdocs.ingestion import (
     ConnectorInput,
     ConnectorRun,
     Dataset,
+    IngestionDiagnostic,
     JsonRecord,
     JsonRecordSequence,
     Source,
-    IngestionDiagnostic,
     SourceReader,
     VirtualSourceRequest,
     file_source,
 )
-from atomdocs.i18n import ProjectTranslations, load_project_translations
+from atomdocs.ingestion_incremental import run_connector_incremental
 from atomdocs.plugins import DomainPlugin, load_domain
-
+from atomdocs.material_projection import project_materials
 
 MANIFEST_NAME = "atomdocs.yaml"
 
@@ -75,11 +77,12 @@ class LoadedProject:
     records: dict[str, JsonRecord]
     objects: dict[str, Object]
     object_graph: ObjectGraph
+    derivations: dict[str, PropertyDerivation]
     asset_index: AssetIndex
     exports: dict[str, ProjectExport]
     ingestion_diagnostics: tuple[IngestionDiagnostic, ...] = ()
     data_diagnostics: tuple[DataDiagnostic, ...] = ()
-    fonts: tuple[InstalledFont, ...] = ()
+    incremental_executions: tuple[IncrementalExecution, ...] = ()
 
     @property
     def models(self) -> dict[str, Class]:
@@ -123,7 +126,6 @@ def load_project(root: str | Path) -> LoadedProject:
             component_path,
             f"template component {component_id!r}",
         )
-    fonts = install_fonts(plugin.font_files)
     classes = {
         class_id: describe_class(
             class_id,
@@ -142,6 +144,7 @@ def load_project(root: str | Path) -> LoadedProject:
         for class_id, class_type in plugin.classes.items()
     }
     datasets = _load_datasets(project_root, manifest, plugin)
+    project_materials(project_root, manifest.content, datasets, plugin.material_projectors)
     exports = _load_exports(project_root, manifest)
     connector_runs: dict[str, ConnectorRun] = {}
     record_sequences: dict[str, JsonRecordSequence] = {}
@@ -152,6 +155,7 @@ def load_project(root: str | Path) -> LoadedProject:
     ] = {}
     record_connector_runs: dict[str, str] = {}
     objects: dict[str, Object] = {}
+    incremental_executions: list[IncrementalExecution] = []
 
     # Coverage is a project-level Ingestion contract. A successful Connector in
     # the same Dataset must never hide a newly added, unbound Source.
@@ -194,12 +198,25 @@ def load_project(root: str | Path) -> LoadedProject:
             if spec.sources
             else dataset
         )
-        run = _run_connector(
-            connector_id,
-            spec.handler,
-            connector,
-            connector_dataset,
+        run, execution = run_connector_incremental(
+            project_root=project_root,
+            connector_id=connector_id,
+            dataset=connector_dataset,
+            handler=spec.handler,
+            connector=connector,
+            implementation_dependencies=plugin.connector_dependencies.get(spec.handler, ()),
+            configuration=spec.model_dump(mode="json"),
+            run=lambda connector_id=connector_id,
+            handler=spec.handler,
+            connector=connector,
+            connector_dataset=connector_dataset: _run_connector(
+                connector_id,
+                handler,
+                connector,
+                connector_dataset,
+            ),
         )
+        incremental_executions.append(execution)
         accepted: list[JsonRecord] = []
         diagnostics = list(run.diagnostics)
         for record in run.sequence.records:
@@ -274,38 +291,35 @@ def load_project(root: str | Path) -> LoadedProject:
             manifest_records,
         )
 
-    data_diagnostics: list[DataDiagnostic] = []
-    for record in records.values():
-        object_, diagnostic = materialize_record(
-            record,
-            classes,
-            source_fingerprints=record_source_fingerprints[record.id],
-            connector_run_id=record_connector_runs.get(record.id),
-            domain_id=plugin.id,
-        )
-        if object_ is not None:
-            objects[record.id] = object_
-        if diagnostic is not None:
-            data_diagnostics.append(diagnostic)
+    (
+        objects,
+        selected_data_diagnostics,
+        object_graph,
+        data_execution,
+    ) = materialize_records_incremental(
+        project_root=project_root,
+        records=records,
+        classes=classes,
+        source_fingerprints=record_source_fingerprints,
+        connector_runs=record_connector_runs,
+        domain_id=plugin.id,
+    )
+    incremental_executions.append(data_execution)
+    data_diagnostics = list(selected_data_diagnostics)
     try:
-        object_graph = project_object_graph(objects)
+        derivations = project_property_derivations(objects)
     except ValueError as exc:
         data_diagnostics.append(
             DataDiagnostic(
-                code="QG-DATA-REFERENCE",
-                subject="instance-graph",
-                phase="resolve-references",
+                code="QG-DATA-DERIVATION",
+                subject="property-derivations",
+                phase="replay-derivations",
                 message=str(exc),
-                record_id="instance-graph",
+                record_id="property-derivations",
                 class_id="",
             )
         )
-        nodes = tuple(sorted(objects))
-        object_graph = ObjectGraph(
-            node_ids=nodes,
-            relations=(),
-            fingerprint=fingerprint_value({"nodes": nodes, "relations": []}),
-        )
+        derivations = {}
     try:
         asset_index = build_asset_index(project_root, manifest, plugin)
     except ValueError as exc:
@@ -322,11 +336,12 @@ def load_project(root: str | Path) -> LoadedProject:
         records=records,
         objects=objects,
         object_graph=object_graph,
+        derivations=derivations,
         asset_index=asset_index,
         exports=exports,
         ingestion_diagnostics=tuple(ingestion_diagnostics),
         data_diagnostics=tuple(data_diagnostics),
-        fonts=fonts,
+        incremental_executions=tuple(incremental_executions),
     )
     if loaded.ingestion_diagnostics:
         first = loaded.ingestion_diagnostics[0]
@@ -404,8 +419,23 @@ def _load_datasets(
                         source_id,
                         path,
                         media_type=source_spec.media_type,
+                        version=source_spec.version,
+                        provenance=(
+                            source_spec.provenance.model_dump(mode="json")
+                            if source_spec.provenance is not None
+                            else None
+                        ),
                     )
                 )
+                if (
+                    source_spec.provenance is not None
+                    and sources[-1].fingerprint
+                    != source_spec.provenance.revisions[-1].fingerprint
+                ):
+                    raise ProjectError(
+                        f"source {source_id!r} in dataset {dataset_id!r} "
+                        "does not match its latest declared revision"
+                    )
             elif isinstance(source_spec, ArtifactSourceSpec):
                 sources.append(
                     _artifact_source(

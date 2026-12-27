@@ -4,6 +4,7 @@ import json
 import shutil
 import sys
 import types
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
@@ -15,11 +16,14 @@ from atomdocs import (
     ConnectorRunner,
     TargetDocument,
     build,
+    create_generation_candidate,
+    prepare_generation,
     template_tree_document,
     validate,
 )
 from atomdocs.contracts import DatasetSpec
 from atomdocs.errors import (
+    AnalysisError,
     ContentError,
     IngestionError,
     PolicyError,
@@ -146,6 +150,22 @@ def test_dataset_allows_same_filename_in_distinct_directory_sources() -> None:
     assert len(selected.sources) == 2
 
 
+def test_file_source_can_declare_a_business_version_separate_from_bytes() -> None:
+    selected = DatasetSpec.model_validate(
+        {
+            "sources": {
+                "weekly": {
+                    "kind": "file",
+                    "path": "data/weekly.json",
+                    "version": "2026-W33-r1",
+                }
+            }
+        }
+    )
+
+    assert selected.sources["weekly"].version == "2026-W33-r1"
+
+
 def test_dataset_rejects_duplicate_file_paths() -> None:
     with pytest.raises(
         ValidationError,
@@ -259,6 +279,117 @@ def test_build_compiles_data_content_and_markdown_artifact(tmp_path: Path) -> No
     assert "![本地优先文档工程示例 编译架构](../assets/architecture.svg)" in rendered
 
 
+def test_build_runs_static_analysis_incrementally_across_process_sessions(
+    tmp_path: Path,
+) -> None:
+    project = project_copy(tmp_path)
+
+    first = build(project)
+    second = build(project)
+
+    rule_keys = (
+        "analysis-rule:atomdocs/safety/unclosed-wiki-link",
+        "analysis-rule:atomdocs/content/media-alt-text",
+    )
+    assert first.analysis.rules == (
+        "atomdocs/safety/unclosed-wiki-link",
+        "atomdocs/content/media-alt-text",
+    )
+    assert first.analysis.execution.executed == rule_keys
+    assert second.analysis.execution.executed == ()
+    assert second.analysis.execution.reused == rule_keys
+    assert all(
+        second.analysis.execution.reasons[rule_key] == "clean"
+        for rule_key in rule_keys
+    )
+    assert first.policy.execution is not None
+    assert first.policy.execution.executed == ("policy:pytest-suite",)
+    assert second.policy.execution is not None
+    assert second.policy.execution.reused == ("policy:pytest-suite",)
+    assert second.quality.gate(
+        "QG-STATIC-ANALYSIS",
+        "atomdocs/content/media-alt-text",
+    ).passed
+
+
+def test_clean_and_incremental_builds_are_semantically_and_byte_equivalent(
+    tmp_path: Path,
+) -> None:
+    project = project_copy(tmp_path)
+
+    cold = build(project)
+    cold_targets = dict(cold.targets)
+    cold_artifacts = {
+        profile_id: artifact.path.read_bytes()
+        for profile_id, artifact in cold.artifacts.items()
+    }
+    assert cold.bundle is not None
+    cold_evidence = {
+        "manifest": cold.bundle.manifest_path.read_bytes(),
+        "provenance": cold.bundle.provenance_path.read_bytes(),
+        "diagnostics": cold.bundle.diagnostics_path.read_bytes(),
+    }
+
+    warm = build(project)
+    warm_targets = dict(warm.targets)
+    warm_artifacts = {
+        profile_id: artifact.path.read_bytes()
+        for profile_id, artifact in warm.artifacts.items()
+    }
+    assert warm.bundle is not None
+    warm_evidence = {
+        "manifest": warm.bundle.manifest_path.read_bytes(),
+        "provenance": warm.bundle.provenance_path.read_bytes(),
+        "diagnostics": warm.bundle.diagnostics_path.read_bytes(),
+    }
+
+    shutil.rmtree(project / ".atomdocs" / "cache")
+    clean_rebuild = build(project)
+    clean_targets = dict(clean_rebuild.targets)
+    clean_artifacts = {
+        profile_id: artifact.path.read_bytes()
+        for profile_id, artifact in clean_rebuild.artifacts.items()
+    }
+    assert clean_rebuild.bundle is not None
+    clean_evidence = {
+        "manifest": clean_rebuild.bundle.manifest_path.read_bytes(),
+        "provenance": clean_rebuild.bundle.provenance_path.read_bytes(),
+        "diagnostics": clean_rebuild.bundle.diagnostics_path.read_bytes(),
+    }
+
+    assert warm.analysis.execution.executed == ()
+    assert cold_targets == warm_targets == clean_targets
+    assert cold_artifacts == warm_artifacts == clean_artifacts
+    assert cold_evidence == warm_evidence == clean_evidence
+    assert cold.bundle.fingerprint == warm.bundle.fingerprint
+    assert warm.bundle.fingerprint == clean_rebuild.bundle.fingerprint
+
+
+def test_promoted_lint_blocks_artifact_publication(tmp_path: Path) -> None:
+    project = project_copy(tmp_path)
+    source = active_content_source(project)
+    source.write_text(
+        source.read_text(encoding="utf-8").replace(
+            "![[[project.name]] 编译架构](assets/architecture.svg)",
+            "![](assets/architecture.svg)",
+        ),
+        encoding="utf-8",
+    )
+    manifest = load_yaml(project / "atomdocs.yaml")
+    manifest["analysis"] = {
+        "rules": {"atomdocs/content/media-alt-text": "error"}
+    }
+    write_yaml(project / "atomdocs.yaml", manifest)
+
+    with pytest.raises(AnalysisError) as captured:
+        build(project)
+
+    diagnostics = captured.value.diagnostic_instances
+    assert diagnostics[0].code == "atomdocs/content/media-alt-text"
+    assert diagnostics[0].blocking is True
+    assert not (project / "output" / "report.md").exists()
+
+
 def test_content_only_project_builds_without_records_or_connectors(
     tmp_path: Path,
 ) -> None:
@@ -281,7 +412,6 @@ def test_content_only_project_builds_without_records_or_connectors(
             }
         },
     }
-    manifest["presentations"]["markdown"]["style_bindings"] = {}
     domain_path = project / "domain.py"
     domain_path.write_text(
         domain_path.read_text(encoding="utf-8").replace(
@@ -857,18 +987,6 @@ def test_build_selection_publishes_one_page_through_selected_channel_profile(
     manifest["presentations"]["review"] = {
         **manifest["presentations"]["markdown"],
         "output": "output/review.md",
-        "style_bindings": {"role:document-title": "document-title"},
-        "semantic_styles": {
-            "document-title": {
-                "intents": {"structure": "heading", "level": 1},
-            },
-        },
-        "physical_styles": {
-            "document-title": {
-                "native_id": "atx",
-                "properties": {"marker": "#"},
-            },
-        },
     }
     manifest["channels"] = {
         "review": {
@@ -2288,6 +2406,102 @@ plugin = DomainPlugin(""",
         "scope_fingerprint"
     ] == generation.scope.fingerprint
     assert provenance["channels"][0]["artifact_fingerprints"]["markdown"]
+
+
+def test_model_generated_block_requires_explicit_candidate_acceptance(
+    tmp_path: Path,
+) -> None:
+    project = project_copy(tmp_path)
+    tree = {
+        "schema_version": "1",
+        "template_id": "model-generated-report",
+        "blocks": [
+            {
+                "id": "title",
+                "parent_id": "document",
+                "kind": "heading",
+                "mode": "parametric",
+                "content": "[[project.name]]",
+            },
+            {
+                "id": "summary",
+                "parent_id": "title",
+                "kind": "paragraph",
+                "mode": "generated",
+                "content": "",
+                "generation": {
+                    "generator": "guided-summary",
+                    "instruction": "根据 Project 对象形成一句摘要。",
+                    "scope": {"slots": ["project"]},
+                    "traceability": "required",
+                    "review": "required",
+                },
+            },
+        ],
+    }
+    source_path = project / "templates" / "report.blocks.yaml"
+    write_yaml(source_path, tree)
+    manifest = load_yaml(project / "atomdocs.yaml")
+    manifest["content"]["drafts"]["document"]["source"] = "report.blocks.yaml"
+    manifest["generators"] = {
+        "guided-summary": {
+            "kind": "model",
+            "provider": "local-model",
+            "model": "test-model",
+            "version": "prompt-v1",
+            "parameters": {"temperature": 0},
+        }
+    }
+    write_yaml(project / "atomdocs.yaml", manifest)
+
+    with pytest.raises(ContentError, match="explicitly accepted_result"):
+        build(project, write_artifacts=False)
+
+    prepared = prepare_generation(
+        project,
+        draft_id="document",
+        block_id="summary",
+    )
+    assert prepared.request.generator_kind == "model"
+    assert prepared.request.provider_id == "local-model"
+    candidate = create_generation_candidate(
+        declaration=prepared.declaration,
+        request=prepared.request,
+        provider_id="local-model",
+        model="test-model",
+        raw={
+            "value": "示例项目由示例团队负责。",
+            "evidence": [
+                {
+                    "output": "value",
+                    "object_id": "slot:project",
+                    "field_id": "owner",
+                    "rationale": "摘要来自闭合的 Project Slot。",
+                }
+            ],
+        },
+        response_id="response-1",
+        usage={"input_tokens": 12, "output_tokens": 8, "total_tokens": 20},
+    )
+    tree["blocks"][1]["generation"]["accepted_result"] = asdict(
+        candidate.accepted_source()
+    )
+    write_yaml(source_path, tree)
+
+    result = build(project, write_artifacts=False)
+
+    assert result.content.block("summary").text == "示例项目由示例团队负责。"
+    generation = result.content.generation_results[0]
+    assert generation.generator_kind == "model"
+    assert generation.provider_id == "local-model"
+    assert generation.model == "test-model"
+    assert generation.review_status == "accepted"
+    assert generation.request_fingerprint == prepared.request.fingerprint
+
+    tree["blocks"][1]["generation"]["instruction"] = "改写为两句摘要。"
+    write_yaml(source_path, tree)
+    with pytest.raises(ContentError, match="is stale"):
+        build(project, write_artifacts=False)
 
 
 def test_explicit_object_slot_binding_uses_object_fingerprint(

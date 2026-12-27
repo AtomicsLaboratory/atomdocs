@@ -4,7 +4,7 @@
 
 AtomDocs 帮助团队从同一组受管理的资料，持续生成报告、方案、说明书等正式文档。
 
-AtomDocs 实现 [Grounded Writing](../../writing/positions/grounded-writing.md)：不仅交付最终文档，还交付产生文档的
+AtomDocs 实现 Grounded Writing：不仅交付最终文档，还交付产生文档的
 可检查管线与证据，使内容出错时能够沿 Source、Object、Reference、生成配置和渲染过程向上追查。
 
 AtomDocs 通过连接器接入不同来源的资料，用领域数据合同统一数据含义、关系和计算口径，再结合内容
@@ -71,78 +71,50 @@ Profile，不再分别读取原始数据或模板，因此多个输出可以保�
 
 ## 快速开始
 
-仓库中的 Reference Implementation 展示了从多份 CSV、数据合同、检查规则和内容模板，同时生成
-Markdown 与 DOCX 的完整路径：
+使用 Python 3.14 和 uv，在仓库根目录执行以下命令。公开版自带 Markdown 渲染器，其他格式需要另行安装对应插件。
 
 ```bash
-uv run --project examples/reference-implementation \
-  atomdocs build ./examples/reference-implementation
+uv sync --locked --all-packages
+uv run atomdocs validate --json fixtures/compiler-project
+uv run atomdocs build fixtures/compiler-project
 ```
 
-只执行全部检查而不写出 Artifact：
-
-```bash
-uv run --project examples/reference-implementation \
-  atomdocs build --dry-run ./examples/reference-implementation
-
-uv run --project examples/reference-implementation \
-  atomdocs validate --json ./examples/reference-implementation
-```
-
-CLI 会为每个目标输出一行构建结果。`validate --json` 提供版本化的机器可读结果；预期失败包含
-稳定的 Diagnostic code、所属阶段和说明。
+打开 `fixtures/compiler-project/output/report.md` 查看结果。修改 `data/project.yaml` 后可重新构建。验证命令执行质量检查，不写出报告。
 
 ## Project Manifest
 
-`atomdocs.yaml` 是本地 Project 的唯一编译清单。一个 Project 可以接入多个 Source，并从同一
-Content 声明多个输出：
+以下是[示例项目](../../fixtures/compiler-project/atomdocs.yaml)的配置。样式注册表和绑定文件位于项目的 `presentation/` 目录。
 
 ```yaml
 schema_version: "2"
 domain: ./domain.py:plugin
 
-datasets:
-  project-inputs:
-    sources:
-      project-json: data/project.json
-
-connectors:
-  extract-project:
-    dataset: project-inputs
-    handler: project_json
+records:
+  project: data/project.yaml
 
 content:
-  entry_draft: report
+  entry_draft: document
   drafts:
-    report:
-      source: drafts/report/content.blocks.yaml
+    document:
+      title: 项目报告
+      source: drafts/document/content.md
 
 presentations:
   markdown:
     target_format: markdown
     renderer: markdown
     output: output/report.md
-    style_bindings:
-      block:title: document-title
-    physical_styles:
-      document-title: atx
+    style_architecture: markdown
 
-  docx:
-    target_format: docx
-    renderer: docx
-    output: output/report.docx
-    template: reference.docx
-    style_bindings:
-      block:title: document-title
-    physical_styles:
-      document-title: Title
+style_architectures:
+  markdown:
+    target_format: markdown
+    registered_styles: presentation/markdown.styles.yaml
+    bindings: presentation/markdown.bindings.yaml
 
 policy:
   config: policy.yaml
 ```
-
-Connector 将不同来源整理为带 Record ID、Class ID、Payload 和 Source 引用的统一 Record
-Sequence。兼容的本地 `records` 声明仍可直接装载 YAML Record。
 
 ## 连接器、领域数据合同、内容与样式
 
@@ -215,8 +187,7 @@ Reverse Wiki Link。Generated Block 由显式 Block Tree Source 声明为 headin
 Grounded Writing 使用三种内容形成方式：少而精的 Markdown 直接写作建立文章流向；原文、素材和
 结构化引用提供可追溯事实、数据与论证支撑；制导生成只在封闭 Scope 内填充固定叶 Block。Draft
 可以从空白或 Template 初始化；Template 不是第四种内容权威，可复用模式通常从真实 Draft 后补
-抽象。方法定位见 [Grounded Writing Position](../../writing/positions/grounded-writing.md)，能力边界、语法和当前
-交付状态见 [Authoring 指南](../authoring.md)。
+抽象。
 
 Publication 使用 Presentation Profile 将内容中的语义角色映射到具体格式和样式。Markdown
 Backend 生成对应的
@@ -247,28 +218,12 @@ Artifact 中的表达
 Target Lowering、Target Document、Artifact、Diagnostic 及其 fingerprint。Bundle 是可以重新
 生成的派生证据，不是新的项目存储或事实源。
 
-## Atom Studio
-
-Atom Studio 是独立的本地文档工程工作台，用于浏览 Project、检查各阶段对象、处理 Diagnostic、
-查看 Lineage 并预览不同输出。项目文件仍是源资产修改的唯一权威位置；Studio 中的索引、Snapshot
-和 Preview 都是派生观察结果。
-
-```bash
-uv run atom-studio status ./examples/ict-feasibility-demo
-uv run atom-studio inspect data ./examples/ict-feasibility-demo
-uv run atom-studio tui ./examples/ict-feasibility-demo
-uv run --project products/atom-studio \
-  atom-studio gui ./examples/ict-feasibility-demo
-```
-
 ## 分发与插件
 
 ```text
 products/atom-docs/core               atomdocs                       SDK 与编译器合同
 products/atom-docs/cli                atomdocs-cli                   薄命令行适配
-products/atom-studio             atom-studio                    本地工作台
 plugins/markdown-renderer   atomdocs-markdown-renderer     Markdown Backend
-plugins/docx-renderer       atomdocs-docx-renderer         DOCX Backend
 ```
 
 格式 Backend 通过 `atomdocs.renderers` entry point 独立发现。Core 不内置生产格式 Renderer；
@@ -279,19 +234,5 @@ CLI 只依赖 Core 顶层公开 API。Domain Plugin 提供 Connector、Pydantic 
 
 ```bash
 uv run pytest
-uv run --project plugins/markdown-renderer pytest
-uv run --project plugins/docx-renderer pytest plugins/docx-renderer/tests
+
 ```
-
-完整的多 CSV、Pydantic Class、Policy Diagnostic、动态 Content、Markdown 与 DOCX 双后端
-路径见[月度经营报表 Reference Implementation](../../examples/reference-implementation/README.md)。
-
-从异构业务材料 ETL 到脱敏 CSV Bundle，再经领域证据关系、跨来源工作量对账、资格诊断与
-Markdown/DOCX 双后端生成的路径见
-[IT 可研高质量数据集演示](../../examples/ict-feasibility-demo/README.md)。
-
-产品语义由 [UL Library](../intent/ul/manifest.yml) 管理；需求分别由
-[PRD-CORE](../intent/prd/core/manifest.yml)、[PRD-CLI](../intent/prd/cli/manifest.yml)、
-[PRD-STUDIO](../intent/prd/studio/manifest.yml) 和
-[PRD-REF](../intent/prd/reference-implementation/manifest.yml) 管理。变更验收与证据位于
-[Issue-as-Code](../issues/README.md)，正向实现说明见[架构文档](../architecture.md)。

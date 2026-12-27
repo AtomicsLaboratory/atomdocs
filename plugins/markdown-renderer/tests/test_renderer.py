@@ -29,6 +29,7 @@ def test_markdown_backend_builds_target_aware_artifact(tmp_path: Path) -> None:
     profile = load_profile(
         "markdown",
         result.project.manifest.presentations["markdown"],
+        result.project.manifest.style_architectures["markdown"],
         project,
     )
     chunks = tuple(
@@ -57,3 +58,11 @@ def test_markdown_backend_preserves_code_block_language(tmp_path: Path) -> None:
     assert '```yaml\nid: "budget:approved"\nvalue: 335\n```' in result.artifacts[
         "markdown"
     ].path.read_text(encoding="utf-8")
+
+
+def test_markdown_backend_escapes_table_cells() -> None:
+    from atomdocs_markdown_renderer.renderer import _row
+
+    assert _row(("A|B", "first\nsecond", r"C:\\data")) == (
+        r"| A\|B | first second | C:\\\\data |"
+    )

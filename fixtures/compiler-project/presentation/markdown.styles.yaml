@@ -1,0 +1,56 @@
+schema_version: "1"
+target_format: markdown
+registered_styles:
+  document-title:
+    element_types: [heading]
+    intents: {structure: heading, level: 1, role: document-title}
+    native_id: atx
+    properties: {marker: "#"}
+  body:
+    element_types: [paragraph]
+    intents: {structure: body}
+    native_id: plain
+  heading-1:
+    element_types: [heading]
+    intents: {structure: heading, level: 1}
+    native_id: atx
+  heading-2:
+    element_types: [heading]
+    intents: {structure: heading, level: 2}
+    native_id: atx
+  heading-3:
+    element_types: [heading]
+    intents: {structure: heading, level: 3}
+    native_id: atx
+  heading-4:
+    element_types: [heading]
+    intents: {structure: heading, level: 4}
+    native_id: atx
+  heading-5:
+    element_types: [heading]
+    intents: {structure: heading, level: 5}
+    native_id: atx
+  heading-6:
+    element_types: [heading]
+    intents: {structure: heading, level: 6}
+    native_id: atx
+  code:
+    element_types: [code]
+    intents: {structure: code}
+    native_id: fenced
+  unordered-list:
+    element_types: [unordered_list]
+    intents: {structure: list, ordered: false}
+    native_id: dash-list
+  ordered-list:
+    element_types: [ordered_list]
+    intents: {structure: list, ordered: true}
+    native_id: decimal-list
+  table:
+    element_types: [table]
+    intents: {structure: table}
+    native_id: pipe-table
+  media:
+    element_types: [media]
+    intents: {structure: figure}
+    native_id: image

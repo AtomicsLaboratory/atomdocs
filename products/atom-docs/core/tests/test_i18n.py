@@ -36,12 +36,20 @@ def metadata_manifest(**metadata):
                     }
                 },
             },
-            "presentations": {
-                "markdown": {
-                    "target_format": "markdown",
-                    "output": "dist/report.md",
-                }
-            },
+                "presentations": {
+                    "markdown": {
+                        "target_format": "markdown",
+                        "output": "dist/report.md",
+                        "style_architecture": "markdown",
+                    }
+                },
+                "style_architectures": {
+                    "markdown": {
+                        "target_format": "markdown",
+                        "registered_styles": "presentation/markdown.styles.yaml",
+                        "bindings": "presentation/markdown.bindings.yaml",
+                    }
+                },
         }
     )
 

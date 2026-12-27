@@ -3,6 +3,7 @@ from __future__ import annotations
 import ast
 import json
 import shutil
+from types import SimpleNamespace
 from pathlib import Path
 
 import pytest
@@ -111,7 +112,117 @@ def test_cli_reports_distribution_version(capsys) -> None:
 
     captured = capsys.readouterr()
     assert exit_result.value.code == 0
-    assert captured.out.strip() == "atomdocs 1.0.0a3"
+    assert captured.out.strip() == "atomdocs 1.0.0a4"
+
+
+def test_cli_normalizes_style_through_public_core_api(
+    tmp_path: Path,
+    capsys,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = tmp_path / "reference.docx"
+    source.write_bytes(b"docx")
+    output = tmp_path / "normalized"
+    monkeypatch.setattr(
+        "atomdocs_cli.style_normalization.normalize_styles",
+        lambda *args, **kwargs: SimpleNamespace(
+            normalizer="docx",
+            normalizer_version="1.0.0a8",
+            source=source,
+            output=output,
+            qualification_backend="wps-pdf",
+            qualification_backend_version="12.1",
+            dpi=144,
+            changed_pixels=0,
+            element_count=621,
+            registered_style_count=161,
+            physical_recipe_count=113,
+                free_style_element_count=0,
+                environment_fingerprint="sha256:environment",
+                style_domain_fingerprint="sha256:styles",
+                assets=(("template", output / "template.docx"),),
+                asset_fingerprints=(("template", "sha256:template"),),
+        ),
+    )
+
+    exit_code = main(
+        ["style", "normalize", str(source), "-o", str(output), "--json"]
+    )
+
+    payload = json.loads(capsys.readouterr().out)
+    assert exit_code == 0
+    assert payload["command"] == "style.normalize"
+    assert payload["normalizer"] == {"id": "docx", "version": "1.0.0a8"}
+    assert payload["renderer"]["id"] == "wps-pdf"
+    assert payload["changed_pixels"] == 0
+    assert payload["free_style_element_count"] == 0
+
+
+def test_cli_inspects_styles_through_public_core_api(
+    tmp_path: Path,
+    capsys,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = tmp_path / "reference.docx"
+    source.write_bytes(b"docx")
+    monkeypatch.setattr(
+        "atomdocs_cli.style_normalization.inspect_styles",
+        lambda *args, **kwargs: SimpleNamespace(
+            normalizer="docx",
+            normalizer_version="1.0.0a8",
+            source=source,
+            source_fingerprint="sha256:source",
+                graph_fingerprint="sha256:graph",
+                style_domain_fingerprint="sha256:styles",
+                package_parts=("word/document.xml",),
+                element_count=8,
+                free_style_element_count=3,
+                coverage={"styled_element_count": 8},
+            diagnostics=(),
+        ),
+    )
+
+    assert main(["style", "inspect", str(source), "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["command"] == "style.inspect"
+    assert payload["normalizer"] == {"id": "docx", "version": "1.0.0a8"}
+    assert payload["graph_fingerprint"] == "sha256:graph"
+    assert payload["free_style_element_count"] == 3
+
+
+def test_cli_verifies_styles_through_public_core_api(
+    tmp_path: Path,
+    capsys,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reference = tmp_path / "reference.docx"
+    candidate = tmp_path / "candidate.docx"
+    monkeypatch.setattr(
+        "atomdocs_cli.style_normalization.verify_style_normalization",
+        lambda *args, **kwargs: SimpleNamespace(
+            normalizer="docx",
+            normalizer_version="1.0.0a8",
+            reference=reference,
+            candidate=candidate,
+            qualification_backend="wps-pdf",
+            qualification_backend_version="12.1",
+            dpi=144,
+            reference_pages=2,
+            candidate_pages=2,
+                changed_pixels=0,
+                exact=True,
+                environment_fingerprint="sha256:environment",
+        ),
+    )
+
+    assert main(
+        ["style", "verify", str(reference), str(candidate), "--json"]
+    ) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["command"] == "style.verify"
+    assert payload["normalizer"] == {"id": "docx", "version": "1.0.0a8"}
+    assert payload["exact"] is True
+    assert payload["changed_pixels"] == 0
 
 
 def test_cli_validate_renders_without_writing_artifact(

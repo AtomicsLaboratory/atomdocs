@@ -7,7 +7,7 @@ import importlib
 import importlib.util
 import sys
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import InitVar, dataclass, field
 from importlib.metadata import entry_points
 from pathlib import Path
 from types import ModuleType
@@ -15,13 +15,16 @@ from typing import Any, Callable, Iterable, Iterator
 
 from pydantic import BaseModel
 
+from atomdocs.analysis import AnalysisRule
 from atomdocs.errors import PluginError
 from atomdocs.generation import ContentGenerator
+from atomdocs.material_projection import MaterialProjector
 from atomdocs.ingestion import (
     ConnectorInput,
     SourceReader,
     VirtualSourceRequest,
 )
+
 DatasetConnector = Callable[[ConnectorInput], Iterable[dict[str, Any]]]
 VirtualSourceAdapter = Callable[[VirtualSourceRequest], SourceReader]
 
@@ -55,8 +58,11 @@ class DomainPlugin:
     local project as ``domain.py``. AtomDocs never persists a plugin registry.
 
     ``domains`` and ``model_domains`` are compatibility constructor fields.
-    New multi-domain plugins must map every Class to
-    exactly one declared semantic Domain.
+    ``font_files`` is retained as a constructor-only compatibility input so
+    frozen Releases authored before fonts moved to Renderer Profiles can still
+    load; Core neither stores nor consumes it.
+    New multi-domain plugins must map every Class to exactly one declared
+    semantic Domain.
     """
 
     id: str
@@ -67,11 +73,19 @@ class DomainPlugin:
     template_dirs: tuple[Path, ...] = ()
     policy_paths: tuple[Path, ...] = ()
     connectors: dict[str, DatasetConnector] = field(default_factory=dict)
+    connector_dependencies: dict[str, tuple[Path, ...]] = field(default_factory=dict)
     source_adapters: dict[str, VirtualSourceAdapter] = field(
         default_factory=dict
     )
+    material_projectors: dict[str, MaterialProjector] = field(default_factory=dict)
     generators: dict[str, ContentGenerator] = field(default_factory=dict)
-    font_files: tuple[Path, ...] = ()
+    analysis_rules: tuple[AnalysisRule, ...] = ()
+    font_files: InitVar[tuple[Path, ...]] = ()
+
+    def __post_init__(self, font_files: tuple[Path, ...]) -> None:
+        # Compatibility input only. Renderer Profiles own all active font
+        # resolution, validation and embedding.
+        del font_files
 
     @property
     def classes(self) -> dict[str, type[BaseModel]]:
@@ -154,25 +168,39 @@ class DomainPlugin:
                 raise PluginError("connector ids must not be empty")
             if not callable(connector):
                 raise PluginError(f"connector {connector_id!r} is not callable")
+        for connector_id, paths in self.connector_dependencies.items():
+            if connector_id not in self.connectors:
+                raise PluginError(f"unknown connector dependency owner {connector_id!r}")
+            for path in paths:
+                if not isinstance(path, Path) or not path.is_file():
+                    raise PluginError(f"connector dependency is not a file: {path}")
         for adapter_id, adapter in self.source_adapters.items():
             if not adapter_id.strip():
                 raise PluginError("source adapter ids must not be empty")
             if not callable(adapter):
                 raise PluginError(f"source adapter {adapter_id!r} is not callable")
+        for projector_id, projector in self.material_projectors.items():
+            if not projector_id.strip() or not callable(projector):
+                raise PluginError(f"invalid material projector {projector_id!r}")
         for generator_id, generator in self.generators.items():
             if not generator_id.strip():
                 raise PluginError("generator ids must not be empty")
             if not callable(generator):
                 raise PluginError(f"generator {generator_id!r} is not callable")
-        for font_file in self.font_files:
-            path = Path(font_file)
-            if not path.is_file() or path.suffix.casefold() not in {
-                ".otf",
-                ".ttf",
-                ".ttc",
-            }:
+        analysis_ids = [rule.id for rule in self.analysis_rules]
+        if len(set(analysis_ids)) != len(analysis_ids):
+            raise PluginError(
+                f"domain plugin {self.id!r} has duplicate Analysis Rule ids"
+            )
+        for rule in self.analysis_rules:
+            if not isinstance(rule, AnalysisRule):
                 raise PluginError(
-                    f"domain plugin font asset is invalid: {font_file}"
+                    f"domain plugin {self.id!r} Analysis Rule is invalid"
+                )
+            if rule.kind != "lint":
+                raise PluginError(
+                    "Domain Plugins may provide Lint rules but cannot define "
+                    "compiler safety rules"
                 )
         return self
 

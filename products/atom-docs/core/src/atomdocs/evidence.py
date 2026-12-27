@@ -197,6 +197,12 @@ def _provenance(result: "BuildResult") -> dict[str, Any]:
                 "class_id": record.class_id,
                 "source_refs": record.source_refs,
                 "source_locators": record.source_locators,
+                "field_origins": {
+                    field_id: [
+                        origin.model_dump(mode="json") for origin in origins
+                    ]
+                    for field_id, origins in record.field_origins.items()
+                },
             }
             for record in result.project.records.values()
         ],
@@ -213,6 +219,11 @@ def _provenance(result: "BuildResult") -> dict[str, Any]:
                         "annotation": field.annotation,
                         "relation_kind": field.relation_kind,
                         "target_class": field.target_class,
+                        "derivation": (
+                            field.derivation.as_dict()
+                            if field.derivation is not None
+                            else None
+                        ),
                         "fingerprint": field.fingerprint,
                     }
                     for field in class_.fields
@@ -237,6 +248,10 @@ def _provenance(result: "BuildResult") -> dict[str, Any]:
             property_.as_dict()
             for object_ in result.project.objects.values()
             for property_ in object_.properties
+        ],
+        "derivations": [
+            derivation.as_dict()
+            for derivation in result.project.derivations.values()
         ],
         "object_graph": {
             "fingerprint": result.project.object_graph.fingerprint,
@@ -299,12 +314,18 @@ def _provenance(result: "BuildResult") -> dict[str, Any]:
                     "block_id": item.block_id,
                     "generator_id": item.generator_id,
                     "generator_handler": item.generator_handler,
+                    "generator_kind": item.generator_kind,
                     "generator_version": item.generator_version,
+                    "provider_id": item.provider_id,
+                    "model": item.model,
+                    "request_fingerprint": item.request_fingerprint,
                     "instruction_fingerprint": item.instruction_fingerprint,
                     "parameter_fingerprint": item.parameter_fingerprint,
                     "scope_fingerprint": item.scope.fingerprint,
                     "output_fingerprint": item.output_fingerprint,
                     "review_status": item.review_status,
+                    "usage": item.usage,
+                    "cost": item.cost,
                     "fingerprint": item.fingerprint,
                     "evidence": [
                         {
@@ -365,6 +386,10 @@ def _diagnostics(result: "BuildResult") -> dict[str, Any]:
         "policy": [
             item.as_dict() for item in result.policy.diagnostics
         ],
+        "analysis": [
+            item.as_dict() for item in result.analysis.diagnostics
+        ],
+        "analysis_fingerprint": result.analysis.fingerprint,
         "quality_gates": [
             {
                 "id": item.id,

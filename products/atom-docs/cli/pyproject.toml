@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "atomdocs-cli"
-version = "1.0.0a3"
+version = "1.0.0a4"
 description = "Command-line interface for the AtomDocs Core SDK"
 readme = "README.md"
 requires-python = ">=3.14"
 license = "MIT"
 dependencies = [
-    "atomdocs==1.0.0a3",
+    "atomdocs==1.0.0a4",
 ]
 
 [tool.uv.sources]

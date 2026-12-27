@@ -1,0 +1,15 @@
+schema_version: "1"
+bindings:
+  role:document-title: document-title
+  depth:1: heading-1
+  depth:2: heading-2
+  depth:3: heading-3
+  depth:4: heading-4
+  depth:5: heading-5
+  depth:6: heading-6
+  kind:paragraph: body
+  kind:code: code
+  kind:unordered_list: unordered-list
+  kind:ordered_list: ordered-list
+  kind:table: table
+  kind:media: media

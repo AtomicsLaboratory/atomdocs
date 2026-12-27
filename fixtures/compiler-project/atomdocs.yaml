@@ -16,10 +16,13 @@ presentations:
     target_format: markdown
     renderer: markdown
     output: output/report.md
-    style_bindings:
-      block:title: document-title
-    physical_styles:
-      document-title: atx
+    style_architecture: markdown
+
+style_architectures:
+  markdown:
+    target_format: markdown
+    registered_styles: presentation/markdown.styles.yaml
+    bindings: presentation/markdown.bindings.yaml
 
 policy:
   config: policy.yaml

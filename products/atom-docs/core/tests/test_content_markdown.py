@@ -295,3 +295,195 @@ def test_inline_block_transclusion_is_not_misparsed_as_reverse_wiki_link() -> No
         parse_inline_references(
             "风险说明：![[block:appendix#risk-summary]]"
         )
+
+
+def _generated_document(
+    generator: str,
+    instruction: str,
+    segment_id: str | None = None,
+    accepted: bool = False,
+) -> dict:
+    generation = {
+        "generator": generator,
+        "instruction": instruction,
+        "scope": {"slots": [], "blocks": [], "resources": [], "diagnostics": []},
+        "output_kind": "prose",
+        "review": "required",
+    }
+    if segment_id is not None:
+        generation["segment_id"] = segment_id
+    if accepted:
+        generation["accepted_result"] = {"value": "生成文本"}
+    return generation
+
+
+def test_markdown_projection_renders_generation_region_anchors() -> None:
+    document = {
+        "schema_version": "1",
+        "template_id": "report",
+        "blocks": [
+            {
+                "id": "title",
+                "parent_id": "document",
+                "kind": "heading",
+                "role": "chapter-heading",
+                "mode": "fixed",
+                "content": "可研报告",
+            },
+            {
+                "id": "gen-a",
+                "parent_id": "title",
+                "kind": "paragraph",
+                "role": "summary",
+                "mode": "generated",
+                "content": "生成摘要文本",
+                "generation": _generated_document("summary", "写摘要"),
+            },
+            {
+                "id": "gen-b",
+                "parent_id": "title",
+                "kind": "paragraph",
+                "role": "paragraph",
+                "mode": "generated",
+                "content": "生成正文第二段",
+                "generation": _generated_document("summary", "写摘要"),
+            },
+            {
+                "id": "tail",
+                "parent_id": "title",
+                "kind": "paragraph",
+                "role": "paragraph",
+                "mode": "fixed",
+                "content": "保留段落",
+            },
+        ],
+    }
+
+    source = render_block_tree_markdown(document)
+
+    assert source == (
+        "# 可研报告\n\n"
+        "<!-- @gen:gen-a:start -->\n\n"
+        "生成摘要文本\n\n生成正文第二段\n\n"
+        "<!-- @gen:gen-a:end -->\n\n"
+        "保留段落\n"
+    )
+
+
+def test_markdown_update_restores_generation_region_identity_from_anchor() -> None:
+    document = {
+        "schema_version": "1",
+        "template_id": "report",
+        "blocks": [
+            {
+                "id": "gen-a",
+                "parent_id": "document",
+                "kind": "paragraph",
+                "role": "summary",
+                "mode": "generated",
+                "content": "生成摘要文本",
+                "generation": _generated_document("summary", "写摘要"),
+            },
+            {
+                "id": "gen-b",
+                "parent_id": "document",
+                "kind": "paragraph",
+                "role": "paragraph",
+                "mode": "generated",
+                "content": "生成正文第二段",
+                "generation": _generated_document("summary", "写摘要"),
+            },
+        ],
+    }
+    source = render_block_tree_markdown(document)
+
+    updated = update_block_tree_from_markdown(document, source)
+
+    assert [block["id"] for block in updated["blocks"]] == ["gen-a", "gen-b"]
+    assert all(block["mode"] == "generated" for block in updated["blocks"])
+    saved_again = update_block_tree_from_markdown(updated, source)
+    assert [block["id"] for block in saved_again["blocks"]] == ["gen-a", "gen-b"]
+
+
+def test_markdown_update_keeps_region_identity_after_author_edit() -> None:
+    document = {
+        "schema_version": "1",
+        "template_id": "report",
+        "blocks": [
+            {
+                "id": "gen-a",
+                "parent_id": "document",
+                "kind": "paragraph",
+                "role": "summary",
+                "mode": "generated",
+                "content": "生成摘要文本",
+                "generation": _generated_document("summary", "写摘要"),
+            },
+        ],
+    }
+    edited = render_block_tree_markdown(document).replace(
+        "生成摘要文本",
+        "作者改写后的摘要文本",
+    )
+
+    updated = update_block_tree_from_markdown(document, edited)
+
+    assert [block["id"] for block in updated["blocks"]] == ["gen-a"]
+    assert updated["blocks"][0]["content"] == "作者改写后的摘要文本"
+
+
+def test_markdown_update_restores_region_blocks_from_registry() -> None:
+    document = {
+        "schema_version": "1",
+        "template_id": "report",
+        "blocks": [
+            {
+                "id": "b1",
+                "parent_id": "document",
+                "kind": "paragraph",
+                "role": "paragraph",
+                "mode": "generated",
+                "content": "甲",
+                "generation": _generated_document("g", "x", segment_id="seg-01"),
+            },
+            {
+                "id": "b2",
+                "parent_id": "document",
+                "kind": "paragraph",
+                "role": "paragraph",
+                "mode": "generated",
+                "content": "乙",
+                "generation": _generated_document("g", "x", segment_id="seg-01"),
+            },
+        ],
+    }
+    source = render_block_tree_markdown(document)
+
+    updated = update_block_tree_from_markdown(
+        document,
+        source,
+        segment_registry={"seg-01": {"block_ids": ["b1", "b2"]}},
+    )
+
+    assert [block["id"] for block in updated["blocks"]] == ["b1", "b2"]
+
+
+def test_markdown_projection_rejects_malformed_segment_anchors() -> None:
+    with pytest.raises(ContentError, match="has no closing end anchor"):
+        update_block_tree_from_markdown(
+            {
+                "schema_version": "1",
+                "template_id": "report",
+                "blocks": [],
+            },
+            "# 标题\n\n<!-- @gen:seg-01:start -->\n\n正文\n",
+        )
+    with pytest.raises(ContentError, match="has no matching start anchor"):
+        update_block_tree_from_markdown(
+            {
+                "schema_version": "1",
+                "template_id": "report",
+                "blocks": [],
+            },
+            "# 标题\n\n<!-- @gen:seg-01:end -->\n\n正文\n",
+        )

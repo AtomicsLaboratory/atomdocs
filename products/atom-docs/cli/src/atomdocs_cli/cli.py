@@ -18,6 +18,11 @@ from atomdocs import (
     build,
     validate,
 )
+from .style_normalization import (
+    run_style_inspect,
+    run_style_normalize,
+    run_style_verify,
+)
 
 
 JSON_SCHEMA_VERSION = "1"
@@ -56,6 +61,52 @@ def _parser() -> argparse.ArgumentParser:
         help="validate one local AtomDocs project without writing artifacts",
     )
     _project_arguments(validate_parser)
+    style_parser = subcommands.add_parser(
+        "style",
+        help="inspect, normalize, and verify document style architecture",
+    )
+    style_commands = style_parser.add_subparsers(
+        dest="style_command",
+        required=True,
+    )
+    inspect_parser = style_commands.add_parser(
+        "inspect",
+        help="inspect the complete style fact graph of a document",
+    )
+    inspect_parser.add_argument("source", type=Path)
+    inspect_parser.add_argument("--json", action="store_true", dest="json_output")
+    normalize_parser = style_commands.add_parser(
+        "normalize",
+        help="normalize a DOCX and require exact renderer regression",
+    )
+    normalize_parser.add_argument("source", type=Path)
+    normalize_parser.add_argument("--output", "-o", required=True, type=Path)
+    normalize_parser.add_argument(
+        "--renderer",
+        default=None,
+        help="require one regression backend (default: highest-priority available)",
+    )
+    normalize_parser.add_argument("--dpi", type=int, default=144)
+    normalize_parser.add_argument(
+        "--replace",
+        action="store_true",
+        help="replace an existing output only after the candidate qualifies",
+    )
+    normalize_parser.add_argument(
+        "--json",
+        action="store_true",
+        dest="json_output",
+        help="emit one versioned JSON result",
+    )
+    verify_parser = style_commands.add_parser(
+        "verify",
+        help="require exact rendered equivalence for a normalized document",
+    )
+    verify_parser.add_argument("reference", type=Path)
+    verify_parser.add_argument("candidate", type=Path)
+    verify_parser.add_argument("--renderer", default=None)
+    verify_parser.add_argument("--dpi", type=int, default=144)
+    verify_parser.add_argument("--json", action="store_true", dest="json_output")
     return parser
 
 
@@ -88,6 +139,12 @@ def _project_arguments(parser: argparse.ArgumentParser) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.command == "style":
+        return {
+            "inspect": run_style_inspect,
+            "normalize": run_style_normalize,
+            "verify": run_style_verify,
+        }[args.style_command](args)
     dry_run = args.command == "validate" or getattr(args, "dry_run", False)
     selection = BuildSelection(
         draft_id=args.draft_id,

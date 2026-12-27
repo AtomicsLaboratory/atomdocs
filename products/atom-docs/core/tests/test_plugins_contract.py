@@ -72,3 +72,27 @@ def test_legacy_plugin_uses_plugin_id_as_single_domain() -> None:
     assert plugin.domain_definitions() == (
         DomainDefinition("legacy-domain", "legacy-domain"),
     )
+
+
+def test_frozen_plugin_accepts_legacy_font_files_without_restoring_core_ownership(
+    tmp_path,
+) -> None:
+    legacy_font = tmp_path / "legacy-font.otf"
+    plugin = DomainPlugin(
+        id="legacy-domain",
+        models={"project": Project},
+        font_files=(legacy_font,),
+    ).validate()
+
+    assert plugin.id == "legacy-domain"
+    assert "font_files" not in DomainPlugin.__slots__
+
+
+def test_connector_dependency_has_an_owner_and_existing_file(tmp_path):
+    path = tmp_path / "rules.py"
+    path.write_text("threshold = 10")
+    with pytest.raises(PluginError, match="unknown connector dependency owner"):
+        DomainPlugin(id="example", models={}, connector_dependencies={"missing": (path,)}).validate()
+    with pytest.raises(PluginError, match="not a file"):
+        DomainPlugin(id="example", models={}, connectors={"extract": lambda x: []},
+                     connector_dependencies={"extract": (tmp_path / "missing.py",)}).validate()

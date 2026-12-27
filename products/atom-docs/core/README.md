@@ -1,7 +1,8 @@
 # AtomDocs Core
 
 `atomdocs` 是独立 Python SDK distribution，提供 Ingestion、Data、Composition 与 Publication
-的公开合同、本地编译编排、Quality Gate 证据和插件发现，不包含 CLI 或生产格式 Renderer。
+的公开合同、本地编译编排、Quality Gate 证据和插件发现。CLI 与生产格式 Renderer 使用独立
+distribution。
 
 ```python
 from atomdocs import build, validate

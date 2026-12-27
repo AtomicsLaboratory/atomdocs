@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Protocol, runtime_checkable
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, model_validator
 
 from atomdocs.errors import (
     Diagnostic,
@@ -35,6 +35,15 @@ ResourceKind = Literal["bytes", "text", "record"]
 IngestionStatus = Literal["extracting", "extracted", "partial", "failed"]
 
 
+class JsonFieldOrigin(BaseModel):
+    """One field-level source location emitted by a Connector."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_ref: str = Field(min_length=1)
+    locator: str = Field(min_length=1)
+
+
 class JsonRecord(BaseModel):
     """One Connector-produced JSON object awaiting Class validation."""
 
@@ -48,6 +57,24 @@ class JsonRecord(BaseModel):
     payload: dict[str, Any]
     source_refs: tuple[str, ...] = ()
     source_locators: tuple[str, ...] = ()
+    field_origins: dict[str, tuple[JsonFieldOrigin, ...]] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def validate_field_origins(self) -> "JsonRecord":
+        payload_fields = set(self.payload)
+        declared_sources = set(self.source_refs)
+        for field_id, origins in self.field_origins.items():
+            if field_id not in payload_fields:
+                raise ValueError(
+                    f"field origin {field_id!r} is not present in record payload"
+                )
+            for origin in origins:
+                if origin.source_ref not in declared_sources:
+                    raise ValueError(
+                        f"field origin source {origin.source_ref!r} is not declared "
+                        "in record source_refs"
+                    )
+        return self
 
     @property
     def model(self) -> str:
@@ -426,6 +453,7 @@ def file_source(
     path: Path,
     *,
     media_type: str | None = None,
+    version: str | None = None,
     provenance: dict[str, Any] | None = None,
 ) -> Source:
     selected_media_type = media_type or mimetypes.guess_type(path.name)[0] or (
@@ -438,7 +466,7 @@ def file_source(
         media_type=selected_media_type,
         capabilities=frozenset({"metadata", "stream", "snapshot"}),
         fingerprint=fingerprint,
-        version=fingerprint,
+        version=version or fingerprint,
         provenance=provenance or {},
     )
     return Source(

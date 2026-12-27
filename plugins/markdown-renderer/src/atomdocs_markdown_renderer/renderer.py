@@ -61,7 +61,7 @@ def _block(block: Block, request: RenderRequest) -> str:
     lowered = request.lowered.block(block.id)
     physical = lowered.physical_style
     if block.kind == "heading":
-        if physical not in (None, "atx"):
+        if physical != "atx":
             raise PresentationError(
                 f"unsupported Markdown Physical Style {physical!r} for heading"
             )
@@ -69,30 +69,46 @@ def _block(block: Block, request: RenderRequest) -> str:
     if block.kind == "paragraph":
         if physical == "quote":
             return "\n".join(f"> {line}" for line in block.text.splitlines())
-        if physical not in (None, "plain"):
+        if physical != "plain":
             raise PresentationError(
                 f"unsupported Markdown Physical Style {physical!r} for paragraph"
             )
         return block.text
     if block.kind == "code":
-        if physical not in (None, "fenced"):
+        if physical != "fenced":
             raise PresentationError(
                 f"unsupported Markdown Physical Style {physical!r} for code"
             )
         return f"```{block.language}\n{block.text}\n```"
     if block.kind == "unordered_list":
+        if physical != "dash-list":
+            raise PresentationError(
+                f"unsupported Markdown Physical Style {physical!r} for unordered list"
+            )
         return "\n".join(f"- {item}" for item in block.items)
     if block.kind == "ordered_list":
+        if physical != "decimal-list":
+            raise PresentationError(
+                f"unsupported Markdown Physical Style {physical!r} for ordered list"
+            )
         return "\n".join(
             f"{index}. {item}" for index, item in enumerate(block.items, 1)
         )
     if block.kind == "table":
+        if physical != "pipe-table":
+            raise PresentationError(
+                f"unsupported Markdown Physical Style {physical!r} for table"
+            )
         if not block.rows:
             raise PresentationError("Markdown table must not be empty")
         header, *body = block.rows
         divider = tuple("---" for _ in header)
         return "\n".join(_row(row) for row in (header, divider, *body))
     if block.kind == "media":
+        if physical != "image":
+            raise PresentationError(
+                f"unsupported Markdown Physical Style {physical!r} for media"
+            )
         if block.resource_id is None:
             raise PresentationError(f"Media Block {block.id!r} has no Resource")
         resource = request.content.resource(block.resource_id)
@@ -104,4 +120,8 @@ def _block(block: Block, request: RenderRequest) -> str:
 
 
 def _row(row: tuple[str, ...]) -> str:
-    return "| " + " | ".join(row) + " |"
+    return "| " + " | ".join(_cell(value) for value in row) + " |"
+
+
+def _cell(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("|", "\\|").replace("\r", " ").replace("\n", " ")

@@ -15,9 +15,11 @@ from atomdocs.data import (
     DataDiagnostic,
     Object,
     ObjectGraph,
+    PropertyDerivation,
     describe_class,
     materialize_record,
     project_object_graph,
+    project_property_derivations,
 )
 from atomdocs.errors import ProjectError
 from atomdocs.fingerprints import fingerprint_value
@@ -63,6 +65,7 @@ class ConnectorRunnerResult:
     records: dict[str, JsonRecord]
     objects: dict[str, Object]
     object_graph: ObjectGraph
+    derivations: dict[str, PropertyDerivation]
     coverage: tuple[SourceCoverage, ...]
     selected_connector_ids: tuple[str, ...]
     ingestion_diagnostics: tuple[IngestionDiagnostic, ...] = ()
@@ -246,6 +249,20 @@ class ConnectorRunner:
                 relations=(),
                 fingerprint=fingerprint_value({"nodes": nodes, "relations": []}),
             )
+        try:
+            derivations = project_property_derivations(objects)
+        except ValueError as exc:
+            data_diagnostics.append(
+                DataDiagnostic(
+                    code="QG-DATA-DERIVATION",
+                    subject="property-derivations",
+                    phase="replay-derivations",
+                    message=str(exc),
+                    record_id="property-derivations",
+                    class_id="",
+                )
+            )
+            derivations = {}
 
         return ConnectorRunnerResult(
             root=self.root,
@@ -258,6 +275,7 @@ class ConnectorRunner:
             records=records,
             objects=objects,
             object_graph=object_graph,
+            derivations=derivations,
             coverage=coverage,
             selected_connector_ids=selected,
             ingestion_diagnostics=tuple(ingestion_diagnostics),

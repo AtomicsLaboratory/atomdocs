@@ -154,6 +154,8 @@ class DiagnosticObservation:
     expected: Any = None
     operator: str | None = None
     unit: str | None = None
+    actual_label: str | None = None
+    expected_label: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -163,6 +165,8 @@ class DiagnosticObservation:
             "expected": self.expected,
             "operator": self.operator,
             "unit": self.unit,
+            "actual_label": self.actual_label,
+            "expected_label": self.expected_label,
         }
 
 
@@ -395,8 +399,21 @@ class PolicyError(AtomDocsError):
     diagnostic_layer = "composition"
 
 
+class AnalysisError(AtomDocsError):
+    """A static Analysis Pass is invalid or emitted blocking findings."""
+
+    diagnostic_code = "ATOMDOCS-ANALYSIS"
+
+
 class PresentationError(AtomDocsError):
     """The content cannot be rendered into an artifact."""
 
     diagnostic_code = "ATOMDOCS-PRESENTATION"
+    diagnostic_layer = "publication"
+
+
+class StyleNormalizationError(AtomDocsError):
+    """A reference document cannot be normalized or exactly qualified."""
+
+    diagnostic_code = "ATOMDOCS-STYLE-NORMALIZATION"
     diagnostic_layer = "publication"
