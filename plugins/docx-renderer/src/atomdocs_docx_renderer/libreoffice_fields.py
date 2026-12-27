@@ -1,4 +1,4 @@
-"""Bounded index refresh through the official LibreOfficeKit document API."""
+"""Bounded index refresh through LibreOfficeKit or headless Writer."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -78,7 +78,7 @@ def refresh_docx_indexes(
     if os.name != "posix":
         raise PresentationError("isolated index refresh currently supports POSIX hosts")
     try:
-        job.mkdir(parents=True, exist_ok=False)
+        job.mkdir(mode=0o700, parents=True, exist_ok=False)
     except FileExistsError as exc:
         raise PresentationError("index refresh requires a new job directory") from exc
     # Compile against one immutable input snapshot, even if the source changes
@@ -107,8 +107,9 @@ def refresh_docx_indexes(
     try:
         result = json.loads(receipt.read_text(encoding="utf-8"))
         commands = result["commands"]
+        expected = "XDocumentIndex.update" if sys.platform == "darwin" else ".uno:UpdateAllIndexes"
         if len(commands) != 2 or any(
-            item.get("commandName") != ".uno:UpdateAllIndexes" or item.get("success") is not True
+            item.get("commandName") != expected or item.get("success") is not True
             for item in commands
         ):
             raise ValueError("index update did not report success")

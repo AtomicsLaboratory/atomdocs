@@ -72,6 +72,9 @@ def _library_path(soffice: Path) -> Path:
 def _refresh(job: Path) -> None:
     request = json.loads((job / "request.json").read_text(encoding="utf-8"))
     soffice = Path(request["soffice"])
+    if sys.platform == "darwin":
+        from .macos_writer import refresh
+        return refresh(job, soffice)
     library = C.CDLL(str(_library_path(soffice)))
     initialize = library.libreofficekit_hook_2
     initialize.argtypes, initialize.restype = [S, S], P

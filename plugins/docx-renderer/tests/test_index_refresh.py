@@ -107,8 +107,10 @@ def test_preserved_font_payloads_and_keys_survive_conversion(tmp_path: Path):
         assert z.testzip() is None
 
 
-@pytest.mark.skipif(not os.environ.get("ATOMDOCS_TEST_SOFFICE"), reason="requires explicitly selected LibreOfficeKit runtime")
+@pytest.mark.skipif(not os.environ.get("ATOMDOCS_TEST_SOFFICE"), reason="requires explicitly selected LibreOffice runtime")
 def test_real_engine_rebuilds_toc_links_and_page_numbers(tmp_path: Path):
+    tmp_path = tmp_path / "目录刷新 #1"
+    tmp_path.mkdir()
     source = _source(tmp_path / "source.docx")
     before = source.read_bytes()
     result = fields.refresh_docx_indexes(source, tmp_path / "result.docx", soffice=Path(os.environ["ATOMDOCS_TEST_SOFFICE"]), working_directory=tmp_path / "job")
@@ -130,6 +132,22 @@ def test_real_engine_rebuilds_toc_links_and_page_numbers(tmp_path: Path):
         with zipfile.ZipFile(source) as original:
             assert z.read("docProps/core.xml") == original.read("docProps/core.xml")
     assert result.page_count == 3
+    if sys.platform == "darwin":
+        assert [item["index_count"] for item in result.commands] == [1, 1]
     assert (tmp_path / "job/publication.json").is_file()
     repeated = fields.refresh_docx_indexes(source, tmp_path / "repeat.docx", soffice=Path(os.environ["ATOMDOCS_TEST_SOFFICE"]), working_directory=tmp_path / "repeat-job")
     assert repeated.output_fingerprint == result.output_fingerprint
+
+
+@pytest.mark.parametrize("log", [
+    "updated:1\npages:3",
+    "updated:1\nupdated:1\nerror:5",
+    "updated:0\nupdated:0\npages:3",
+    "updated:2\nupdated:1\npages:3",
+    "updated:1\nupdated:1\npages:0",
+])
+def test_writer_rejects_unconfirmed_refresh(log: str):
+    from atomdocs_docx_renderer.macos_writer import _receipt
+
+    with pytest.raises(RuntimeError):
+        _receipt(log)

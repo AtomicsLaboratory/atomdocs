@@ -57,8 +57,8 @@ Style ID 与物理属性；Binding 表把 Content Selector 映射到注册样式
 
 ## 目录刷新
 
-Profile 的 `options.refresh_indexes: true` 在出版阶段调用 LibreOfficeKit 的目录更新接口，
-生成当前章节、跳转书签和页码缓存。宿主通过 `ATOMDOCS_SOFFICE` 指定提供 LibreOfficeKit 的
+Profile 的 `options.refresh_indexes: true` 在出版阶段刷新目录，
+生成当前章节、跳转书签和页码缓存。宿主通过 `ATOMDOCS_SOFFICE` 指定
 LibreOffice 可执行文件。该能力属于本格式扩展；Core 继续消费标准 Target Document。
 
 刷新使用独立进程，完成两次目录更新后写出 DOCX；超时或缺少成功回执会阻塞出版。
@@ -67,8 +67,17 @@ LibreOffice 可执行文件。该能力属于本格式扩展；Core 继续消费
 分页、图表和版式。回执中的页数是刷新时引擎计算值，最终预览的物理页数单独记录。
 
 独立调用使用公开 API `refresh_docx_indexes(source, output, soffice=..., working_directory=...)`。
-输出及工作目录须为新路径；读取文档时关闭其内嵌宏执行。进程隔离适用于 POSIX 宿主。部分 macOS 版 LibreOfficeKit 在后台初始化窗口时会退出。此时请保持 refresh_indexes 关闭，使用 update_fields 请求编辑器更新目录。
+输出及工作目录须为新路径；读取文档时关闭其内嵌宏执行。进程隔离适用于 POSIX 宿主。
 该入口刷新文档索引；`update_fields` 仍用于请求编辑器更新其他实时字段。
+
+macOS 使用独立的无界面 Writer 进程和任务专用配置，通过固定的 Basic 脚本调用 UNO 的 `XDocumentIndex.update`。输入文档中的宏和外部链接更新均禁用。文档须包含可更新的目录或索引。Linux 继续使用 LibreOfficeKit。
+
+在 macOS 仓库根目录执行真实目录回归测试：
+
+```bash
+ATOMDOCS_TEST_SOFFICE=/Applications/LibreOffice.app/Contents/MacOS/soffice \
+  uv run --locked pytest plugins/docx-renderer/tests/test_index_refresh.py
+```
 
 接口依据：[LibreOfficeKit C ABI](https://github.com/LibreOffice/core/blob/master/include/LibreOfficeKit/LibreOfficeKit.h)
 与 [Writer 目录更新命令](https://github.com/LibreOffice/help/blob/master/helpers/uno_hid.lst)。
