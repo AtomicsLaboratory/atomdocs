@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import base64
 from html import escape
+from importlib.metadata import distribution
 import os
+import sys
 from pathlib import Path
 import re
 import shutil
@@ -60,6 +62,19 @@ def render_pdf_via_chrome(request: RenderRequest) -> bytes:
         pdf_path = work / "report.pdf"
         html_path.write_text(html_doc, encoding="utf-8")
 
+        # Minimal Linux hosts may lack CJK fonts. Expose the renderer’s
+        # bundled Noto fonts only to this Chrome process.
+        env = os.environ.copy()
+        if sys.platform == "linux" and not env.get("FONTCONFIG_FILE"):
+            fonts = distribution("mpl-font").locate_file("mpl_font/fonts/noto")
+            config = work / "fonts.conf"
+            config.write_text(
+                '<fontconfig><include ignore_missing="yes">/etc/fonts/fonts.conf</include>'
+                f'<dir>{escape(str(fonts))}</dir></fontconfig>',
+                encoding="utf-8",
+            )
+            env["FONTCONFIG_FILE"] = str(config)
+
         completed = subprocess.run(
             [
                 chrome,
@@ -72,6 +87,7 @@ def render_pdf_via_chrome(request: RenderRequest) -> bytes:
                 "--no-pdf-header-footer",
                 html_path.as_uri(),
             ],
+            env=env,
             capture_output=True,
             text=True,
             timeout=120,

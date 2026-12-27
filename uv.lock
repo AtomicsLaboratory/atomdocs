@@ -176,6 +176,7 @@ source = { editable = "plugins/pdf-renderer" }
 dependencies = [
     { name = "atomdocs" },
     { name = "atomdocs-docx-renderer" },
+    { name = "mpl-font" },
     { name = "pypdf" },
 ]
 
@@ -183,6 +184,7 @@ dependencies = [
 requires-dist = [
     { name = "atomdocs", editable = "products/atom-docs/core" },
     { name = "atomdocs-docx-renderer", editable = "plugins/docx-renderer" },
+    { name = "mpl-font", specifier = "==1.1.0" },
     { name = "pypdf", specifier = ">=5.0" },
 ]
 

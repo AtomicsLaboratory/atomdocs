@@ -13,6 +13,7 @@ dependencies = [
     "atomdocs>=1.0.0a3,<1.1",
     "atomdocs-docx-renderer>=1.0.0a11",
     "pypdf>=5.0",
+    "mpl-font==1.1.0",
 ]
 
 [project.entry-points."atomdocs.target_formats"]
